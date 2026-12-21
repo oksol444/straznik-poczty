@@ -1,0 +1,19 @@
+# Skopiuj do app/config.toml. Hasło zapisz poleceniem: python -m app set-password <nazwa>
+# Gmail wymaga hasła do aplikacji; WP, Onet, Interia i o2 - włączonego IMAP.
+
+[app]
+check_interval_seconds = 60     # co ile sekund sprawdzać nową pocztę
+retrain_min_feedback = 15       # douczanie po tylu oznaczeniach
+retrain_min_hours = 24          # i nie częściej niż co tyle godzin
+initial_history = 300           # maile do listy zaufanych przy init
+
+[[accounts]]
+name = "moje"                   # litery, cyfry, _
+provider = "gmail"              # gmail | wp | onet | interia | o2 | yahoo | icloud | custom | local
+user = "twoj.adres@gmail.com"
+password_env = "PHISHING_MOJE_PASSWORD"
+# host = "imap.example.com"     # tylko dla provider = "custom"
+# spam_folder = ""              # puste = wykryj automatycznie
+# warning_label = "Możliwy phishing"          # Gmail: etykieta; inne poczty: flaga/gwiazdka
+# report_folder = "Phishing - zgłoś"          # zgłoszony phishing
+# safe_folder = "Phishing - to bezpieczne"    # bezpieczny mail oznaczony przez filtr

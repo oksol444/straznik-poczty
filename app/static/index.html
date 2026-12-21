@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Filtr phishingu – panel</title>
+<style>
+:root {
+  --bg: #f4f6f9; --card: #ffffff; --text: #1c2430; --muted: #667085; --line: #e3e7ee;
+  --accent: #2563eb; --accent-text: #fff; --ok: #15803d; --ok-bg: #dcfce7; --warn: #a16207; --warn-bg: #fef3c7;
+  --bad: #b91c1c; --bad-bg: #fee2e2; --code: #f1f3f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f141b; --card: #171e28; --text: #e6eaf0; --muted: #98a2b3; --line: #273142;
+    --accent: #4f8cff; --ok: #4ade80; --ok-bg: #133022; --warn: #facc15; --warn-bg: #3a2f0d;
+    --bad: #f87171; --bad-bg: #3b1414; --code: #111821; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav button { background: none; border: 0; color: var(--muted); padding: 7px 12px; border-radius: 8px; cursor: pointer; font: inherit; }
+nav button.active { background: var(--accent); color: var(--accent-text); }
+main { padding: 20px 24px; max-width: 1280px; margin: 0 auto; }
+section { display: none; } section.active { display: block; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+.card h2 { font-size: 15px; margin: 0 0 10px; } .card h3 { font-size: 14px; margin: 14px 0 6px; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+.b-spam { background: var(--bad-bg); color: var(--bad); } .b-warning { background: var(--warn-bg); color: var(--warn); }
+.b-ok { background: var(--ok-bg); color: var(--ok); } .b-idle { background: var(--code); color: var(--muted); }
+button.btn { background: var(--accent); color: var(--accent-text); border: 0; border-radius: 8px; padding: 7px 14px; cursor: pointer; font: inherit; }
+button.btn.secondary { background: var(--code); color: var(--text); border: 1px solid var(--line); }
+button.btn.danger { background: var(--bad); color: #fff; }
+button.btn:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+label.f { display: grid; grid-template-columns: 220px 1fr; gap: 10px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line); }
+label.f:first-of-type { border-top: 0; }
+label.f > span b { display: block; font-weight: 600; } label.f > span i { font-style: normal; color: var(--muted); font-size: 12px; }
+input, select, textarea { width: 100%; padding: 6px 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--text); font: inherit; }
+input[type=checkbox] { width: auto; }
+textarea { min-height: 70px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+pre { background: var(--code); padding: 10px 12px; border-radius: 8px; overflow: auto; max-height: 360px; font-size: 12px; margin: 0; white-space: pre-wrap; }
+.stat { font-size: 26px; font-weight: 700; } .stats { display: flex; gap: 24px; flex-wrap: wrap; }
+.note { background: var(--warn-bg); color: var(--warn); padding: 8px 12px; border-radius: 8px; font-size: 13px; margin: 8px 0; }
+#toast { position: fixed; right: 20px; bottom: 20px; padding: 10px 16px; border-radius: 10px; background: var(--text); color: var(--bg); display: none; max-width: 420px; z-index: 10; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.thr { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.scale { position: relative; height: 26px; border-radius: 8px; background: linear-gradient(90deg, var(--ok-bg) 0, var(--ok-bg) var(--w), var(--warn-bg) var(--w), var(--warn-bg) var(--s), var(--bad-bg) var(--s)); margin: 10px 0 4px; }
+.scale span { position: absolute; top: 4px; font-size: 12px; font-weight: 600; }
+@media (max-width: 640px) { label.f { grid-template-columns: 1fr; } .thr { grid-template-columns: 1fr; } main { padding: 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>🛡️ Filtr phishingu</h1>
+  <nav id="tabs"></nav>
+  <span class="muted small" id="updated" style="margin-left:auto"></span>
+</header>
+<main>
+
+<!-- pulpit -->
+<section id="dashboard">
+  <div class="grid">
+    <div class="card">
+      <h2>Filtr</h2>
+      <div id="filterStatus"></div>
+      <div class="row">
+        <button class="btn" onclick="filterStart(false)">▶ Uruchom</button>
+        <button class="btn secondary" onclick="filterStart(true)">▶ Tryb próbny</button>
+        <button class="btn danger" onclick="filterStop()">■ Zatrzymaj</button>
+      </div>
+      <p class="muted small">Tryb próbny niczego nie przenosi – tylko zapisuje w logu, co by zrobił.
+        Filtr działa dalej po zamknięciu panelu.</p>
+    </div>
+    <div class="card">
+      <h2>Zadanie w tle</h2>
+      <div id="jobStatus"></div>
+      <div class="row" id="jobButtons"></div>
+    </div>
+  </div>
+  <div class="grid" id="accountCards"></div>
+  <div class="card">
+    <h2>Ostatnie decyzje <select id="msgAccount" style="width:auto;margin-left:8px" onchange="loadMessages()"></select></h2>
+    <div style="overflow:auto"><table id="messages"></table></div>
+  </div>
+  <div class="card"><h2>Log filtra</h2><pre id="log"></pre></div>
+  <div class="card"><h2>Wyjście zadania</h2><pre id="jobOutput"></pre></div>
+</section>
+
+<!-- konta -->
+<section id="accounts">
+  <div class="card">
+    <h2>Ustawienia aplikacji</h2>
+    <div id="appForm"></div>
+    <div class="row"><button class="btn" onclick="saveApp()">Zapisz</button></div>
+  </div>
+  <div id="accountForms"></div>
+  <div class="row"><button class="btn secondary" onclick="addAccount()">+ Dodaj konto</button></div>
+  <p class="muted small">Gmail: włącz weryfikację dwuetapową i utwórz „hasło do aplikacji”. WP / Onet / Interia / o2: włącz dostęp IMAP
+    w ustawieniach poczty. Hasła trafiają do Menedżera poświadczeń Windows – nigdy do pliku.
+    Po zmianie kont uruchom filtr ponownie.</p>
+</section>
+
+<!-- progi -->
+<section id="thresholds">
+  <div class="card">
+    <h2>Progi decyzji</h2>
+    <div id="thrInfo"></div>
+    <div class="scale" id="thrScale"></div>
+    <div class="thr">
+      <label class="f" style="grid-template-columns:1fr"><span><b>Próg „spam”</b><i>wynik ≥ próg → przeniesienie do spamu</i></span><input type="number" id="thrSpam" step="0.01" min="0.01" max="0.99"></label>
+      <label class="f" style="grid-template-columns:1fr"><span><b>Próg „ostrzeżenie”</b><i>wynik ≥ próg → etykieta/flaga, mail zostaje</i></span><input type="number" id="thrWarn" step="0.01" min="0.01" max="0.99"></label>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="saveThresholds()">Zapisz progi ręcznie</button>
+      <button class="btn secondary" onclick="runJob('thresholds')">↻ Przelicz z walidacji krzyżowej</button>
+    </div>
+    <p class="muted small">Progi są zapisywane w pliku modelu – filtr czyta je wyłącznie stamtąd. Automatyczne douczanie
+      i przycisk „Przelicz” zastępują progi ustawione ręcznie wartościami z walidacji krzyżowej.</p>
+  </div>
+  <div class="card"><h2>Jak model decyduje na zbiorze testowym (ostatni trening)</h2><div id="decTable"></div></div>
+</section>
+
+<!-- reguły -->
+<section id="rules">
+  <div class="note">Po zmianie wag reguł przelicz progi (zakładka „Progi” → Przelicz) – progi dotyczą wyniku po regułach.</div>
+  <div id="ruleForms"></div>
+  <div class="card">
+    <h2>Lista ostrzeżeń CERT Polska</h2>
+    <div id="blInfo"></div>
+    <div class="row"><button class="btn secondary" onclick="runJob('blocklist')">↻ Aktualizuj teraz</button></div>
+  </div>
+</section>
+
+<!-- model -->
+<section id="model">
+  <div class="card">
+    <h2>Parametry modelu</h2>
+    <div id="paramForm"></div>
+    <div class="row">
+      <button class="btn" onclick="saveParams()">Zapisz parametry</button>
+      <button class="btn secondary" onclick="runJob('train')">▶ Trenuj model</button>
+      <button class="btn secondary" onclick="runJob('tune')">▶ Pełne strojenie (długo)</button>
+      <button class="btn secondary" onclick="runJob('rebuild_data')">↻ Przebuduj dane</button>
+    </div>
+    <p class="muted small">Zmienione parametry działają dopiero po treningu. „Pełne strojenie” sprawdza ~200 kombinacji
+      i nadpisuje parametry najlepszymi.</p>
+  </div>
+  <div class="card"><h2>Pliki modeli</h2><div id="modelFiles"></div></div>
+  <div class="card"><h2>Raport ostatniego treningu</h2><pre id="report"></pre></div>
+</section>
+
+<!-- uczenie -->
+<section id="learning">
+  <div id="learnForms"></div>
+  <div class="card">
+    <h2>Oznaczenia użytkowników <select id="fbAccount" style="width:auto;margin-left:8px" onchange="loadFeedback()"></select></h2>
+    <div id="fbInfo"></div>
+    <div class="row">
+      <button class="btn secondary" onclick="runJob('retrain', {account: val('fbAccount')})">▶ Douczaj model tego klienta teraz</button>
+    </div>
+    <div style="overflow:auto"><table id="fbTable"></table></div>
+  </div>
+</section>
+
+<!-- zaufani -->
+<section id="trusted">
+  <div class="card">
+    <h2>Zaufani nadawcy <select id="trAccount" style="width:auto;margin-left:8px" onchange="loadTrusted()"></select></h2>
+    <p class="muted small" id="trRule"></p>
+    <div class="row">
+      <input id="trValue" placeholder="adres e-mail albo domena" style="max-width:320px">
+      <button class="btn" onclick="trusted('allow')">Zaufaj adresowi</button>
+      <button class="btn secondary" onclick="trusted('allow_domain')">Zaufaj domenie</button>
+      <button class="btn danger" onclick="trusted('block')">Zablokuj adres</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>Adresy</h2><div style="overflow:auto;max-height:520px"><table id="trAddr"></table></div></div>
+    <div class="card"><h2>Domeny</h2><div style="overflow:auto;max-height:520px"><table id="trDom"></table></div></div>
+    <div class="card"><h2>Zablokowani (zgłoszony phishing)</h2><table id="trBlocked"></table></div>
+  </div>
+</section>
+
+</main>
+<div id="toast"></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+let S = null;  // ostatni stan z /api/state
+const TABS = [["dashboard","Pulpit"],["accounts","Konta"],["thresholds","Progi"],["rules","Reguły"],
+              ["model","Model"],["learning","Uczenie"],["trusted","Zaufani nadawcy"]];
+
+// narzędzia
+async function api(path, method="GET", data=null) {
+  const r = await fetch(path, {method, headers: {"X-Token": TOKEN, "Content-Type": "application/json"},
+                               body: data ? JSON.stringify(data) : null});
+  const j = await r.json().catch(() => ({ok:false, error:`HTTP ${r.status}`}));
+  if (j && j.ok === false) throw new Error(j.error || "Błąd");
+  return j;
+}
+function toast(msg, bad=false) {
+  const t = document.getElementById("toast"); t.textContent = msg;
+  t.style.background = bad ? "var(--bad)" : ""; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = "none", bad ? 7000 : 3000);
+}
+async function act(fn, okMsg) { try { const r = await fn(); if (okMsg) toast(okMsg); await refresh(); return r; } catch (e) { toast(e.message, true); } }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const val = id => document.getElementById(id).value;
+const fmtTime = t => t ? new Date(t * 1000).toLocaleString("pl-PL") : "—";
+const pct = v => v == null ? "—" : (100 * v).toFixed(1) + "%";
+const badge = a => `<span class="badge b-${esc(a)}">${{spam:"spam",warning:"ostrzeżenie",ok:"ok"}[a] || esc(a)}</span>`;
+
+// zakładki
+function initTabs() {
+  const nav = document.getElementById("tabs");
+  nav.innerHTML = TABS.map(([id, n]) => `<button data-t="${id}">${n}</button>`).join("");
+  nav.onclick = e => { const id = e.target.dataset.t; if (!id) return; showTab(id); };
+  showTab(localStorageGet("tab") || "dashboard");
+}
+function showTab(id) {
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id === id));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.t === id));
+  localStorageSet("tab", id);
+  if (id === "model") loadReport();
+  if (id === "trusted") loadTrusted();
+  if (id === "learning") loadFeedback();
+}
+function localStorageGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function localStorageSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
+// formularze z opisami
+function field(id, label, help, value, type="text", extra="") {
+  let input;
+  if (type === "checkbox") input = `<input type="checkbox" id="${id}" ${value ? "checked" : ""}>`;
+  else if (type === "textarea") input = `<textarea id="${id}">${esc(value)}</textarea>`;
+  else if (type.startsWith("select:")) input = `<select id="${id}">${type.slice(7).split(",").map(o => `<option ${o===value?"selected":""}>${o}</option>`).join("")}</select>`;
+  else input = `<input type="${type}" id="${id}" value="${esc(value)}" ${extra}>`;
+  return `<label class="f"><span><b>${esc(label)}</b><i>${esc(help || "")}</i></span>${input}</label>`;
+}
+function readField(id, type) {
+  const el = document.getElementById(id);
+  if (type === "checkbox") return el.checked;
+  if (type === "number") return Number(el.value);
+  if (type === "list") return el.value.split(/[\s,;]+/).map(s => s.trim()).filter(Boolean);
+  return el.value;
+}
+
+// odświeżanie
+async function refresh() {
+  try { S = await api("/api/state"); } catch (e) { toast(e.message, true); return; }
+  document.getElementById("updated").textContent = "odświeżono " + new Date().toLocaleTimeString("pl-PL");
+  renderDashboard(); renderAccounts(); renderThresholds(); renderRules(); renderModel(); renderLearning(); fillAccountSelects();
+}
+async function refreshLive() {
+  try {
+    S = {...S, ...(await api("/api/state"))};
+    renderDashboard();
+    const lg = await api("/api/log"); document.getElementById("log").textContent = lg.slice(-120).join("\n");
+  } catch {}
+}
+
+// pulpit
+function renderDashboard() {
+  const f = S.filter;
+  document.getElementById("filterStatus").innerHTML = f.running
+    ? `<span class="dot" style="background:var(--ok)"></span><b>Działa</b> ${f.dry_run ? '<span class="badge b-warning">tryb próbny</span>' : ""}
+       <div class="muted small">od ${fmtTime(f.started)} · PID ${f.pid}</div>`
+    : `<span class="dot" style="background:var(--muted)"></span><b>Zatrzymany</b>
+       ${S.config.accounts.length ? "" : '<div class="note">Najpierw dodaj konto w zakładce „Konta”.</div>'}`;
+  const j = S.job;
+  document.getElementById("jobStatus").innerHTML = j.name
+    ? `<b>${esc(j.title)}</b> <span class="badge ${j.status==="running"?"b-warning":j.status==="ok"?"b-ok":"b-spam"}">${{running:"trwa",ok:"zakończone",failed:"błąd"}[j.status]||j.status}</span>
+       <div class="muted small">start ${fmtTime(j.started)}${j.finished ? " · koniec " + fmtTime(j.finished) : ""}</div>`
+    : `<span class="muted">Brak zadań</span>`;
+  document.getElementById("jobButtons").innerHTML = ["blocklist","demo"].map(k =>
+    `<button class="btn secondary" onclick="runJob('${k}')" ${j.status==="running"?"disabled":""}>${esc(S.jobs[k])}</button>`).join("");
+  document.getElementById("jobOutput").textContent = (j.lines || []).join("\n");
+  document.getElementById("accountCards").innerHTML = S.config.accounts.map(a => {
+    const st = S.accounts_state[a.name] || {}, d = st.decisions || {}, fb = st.feedback_files || {};
+    return `<div class="card"><h2>${esc(a.name)} <span class="muted small">${esc(a.provider)} · ${esc(a.user)}</span></h2>
+      <div class="stats"><div><div class="stat">${d.spam||0}</div><div class="muted small">do spamu</div></div>
+      <div><div class="stat">${d.warning||0}</div><div class="muted small">ostrzeżenia</div></div>
+      <div><div class="stat">${d.ok||0}</div><div class="muted small">bez zmian</div></div>
+      <div><div class="stat">${(fb.ham||0)+(fb.phishing||0)}</div><div class="muted small">oznaczenia</div></div></div>
+      <div class="muted small" style="margin-top:6px">hasło: ${a.has_password ? "✔ zapisane" : "✘ brak"} ·
+        ostatnie douczanie: ${st.last_retrain ? fmtTime(st.last_retrain) : "nigdy"}</div></div>`;
+  }).join("");
+}
+async function loadMessages() {
+  const acc = val("msgAccount"); if (!acc) { document.getElementById("messages").innerHTML = ""; return; }
+  const rows = await api(`/api/messages/${encodeURIComponent(acc)}?limit=200`);
+  document.getElementById("messages").innerHTML = `<tr><th>Czas</th><th>Decyzja</th><th>Wynik</th><th>Nadawca</th><th>Temat</th><th>Powody</th><th>Oznaczenie</th></tr>` +
+    (rows.length ? rows.map(r => `<tr><td class="small">${fmtTime(r.ts)}</td><td>${badge(r.decision)}</td><td>${r.score.toFixed(2)}</td>
+      <td class="small">${esc(r.sender)}</td><td>${esc(r.subject)}</td><td class="small muted">${esc(r.reasons)}</td>
+      <td>${r.feedback ? badge(r.feedback === "ham" ? "ok" : "spam").replace(/>.*</, ">" + (r.feedback === "ham" ? "bezpieczny" : "phishing") + "<") : ""}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="muted">Brak decyzji – uruchom filtr.</td></tr>`);
+}
+const filterStart = dry => act(() => api("/api/filter/start", "POST", {dry_run: dry}), dry ? "Filtr uruchomiony w trybie próbnym" : "Filtr uruchomiony");
+const filterStop = () => act(() => api("/api/filter/stop", "POST", {}), "Filtr zatrzymany");
+const runJob = (name, data={}) => act(() => api(`/api/jobs/${name}`, "POST", data), "Zadanie uruchomione – postęp na pulpicie");
+
+// konta
+const APP_FIELDS = [["check_interval_seconds","Sprawdzanie poczty co (s)","Jak często filtr pobiera nowe maile."],
+  ["retrain_min_feedback","Douczanie po … oznaczeniach","Ile nowych oznaczeń klienta uruchamia douczanie jego modelu."],
+  ["retrain_min_hours","Douczanie nie częściej niż co (h)","Minimalny odstęp między automatycznymi douczeniami."],
+  ["initial_history","Historia przy pierwszym uruchomieniu","Ile ostatnich maili buduje listę zaufanych nadawców."]];
+const ACC_FIELDS = [["name","Nazwa konta","Identyfikator klienta (litery, cyfry, _). Zmiana tworzy nowe konto.","text"],
+  ["provider","Poczta","Gmail, WP, Onet… – ustawia serwer IMAP.","provider"],
+  ["user","Adres e-mail / login","",'text'], ["password","Hasło","Puste = bez zmian. Gmail: hasło do aplikacji.","password"],
+  ["host","Serwer IMAP","Tylko dla „custom” (lub zmiana domyślnego).","text"], ["port","Port","Zwykle 993.","number"],
+  ["inbox","Skrzynka odbiorcza","Folder, który filtr sprawdza.","text"],
+  ["spam_folder","Folder spam","Puste = wykryj automatycznie.","text"],
+  ["warning_label","Etykieta ostrzeżenia","Gmail: nazwa etykiety. Inne poczty: flaga/gwiazdka.","text"],
+  ["report_folder","Folder „zgłoś phishing”","Przeciągnięte tu maile = oznaczenie phishing.","text"],
+  ["safe_folder","Folder „to bezpieczne”","Przeciągnięte tu maile = oznaczenie bezpieczny.","text"],
+  ["password_env","Zmienna z hasłem (opcjonalnie)","Alternatywa dla Menedżera poświadczeń.","text"],
+  ["local_path","Folder lokalny","Tylko dla provider = local (testy).","text"]];
+function renderAccounts() {
+  document.getElementById("appForm").innerHTML = APP_FIELDS.map(([k,l,h]) => field("app_"+k, l, h, S.config.app[k], "number", 'step="any" min="0"')).join("");
+  document.getElementById("accountForms").innerHTML = S.config.accounts.map((a, i) => accountForm(a, i)).join("");
+}
+function accountForm(a, i) {
+  const providers = S.providers.join(",");
+  return `<div class="card" id="acc_${i}"><h2>${a.name ? "Konto: " + esc(a.name) : "Nowe konto"}
+      ${a.name ? (a.has_password ? '<span class="badge b-ok">hasło zapisane</span>' : '<span class="badge b-spam">brak hasła</span>') : ""}</h2>
+    ${ACC_FIELDS.map(([k,l,h,t]) => field(`a${i}_${k}`, l, h, k === "password" ? "" : a[k] ?? "",
+       t === "provider" ? "select:" + providers : t, t === "number" ? 'min="1" max="65535"' : "")).join("")}
+    <input type="hidden" id="a${i}_original" value="${esc(a.name || "")}">
+    <div class="row"><button class="btn" onclick="saveAccount(${i})">Zapisz</button>
+      ${a.name ? `<button class="btn secondary" onclick="runJob('init', {account:'${esc(a.name)}'})">Pierwsze uruchomienie (init)</button>
+      <button class="btn secondary" onclick="runJob('retrain', {account:'${esc(a.name)}'})">Douczaj teraz</button>
+      <button class="btn danger" onclick="deleteAccount('${esc(a.name)}')">Usuń</button>` : ""}</div></div>`;
+}
+function addAccount() {
+  const i = S.config.accounts.length + Math.floor(Math.random() * 1000);
+  document.getElementById("accountForms").insertAdjacentHTML("beforeend", accountForm({provider: "gmail", port: 993, inbox: "INBOX",
+    warning_label: "Możliwy phishing", report_folder: "Phishing - zgłoś", safe_folder: "Phishing - to bezpieczne"}, i));
+}
+function saveAccount(i) {
+  const d = {original_name: val(`a${i}_original`)};
+  ACC_FIELDS.forEach(([k,,,t]) => d[k] = readField(`a${i}_${k}`, t === "number" ? "number" : "text"));
+  if (!d.name) return toast("Podaj nazwę konta", true);
+  act(() => api("/api/accounts", "POST", d), "Konto zapisane" ).then(r => r && r.restart_filter && toast("Zapisano – uruchom filtr ponownie, aby zastosować"));
+}
+function deleteAccount(name) {
+  if (!confirm(`Usunąć konto „${name}” z konfiguracji? (maile, oznaczenia i modele zostają)`)) return;
+  act(() => api(`/api/accounts/${encodeURIComponent(name)}`, "DELETE"), "Konto usunięte");
+}
+function saveApp() {
+  const d = {}; APP_FIELDS.forEach(([k]) => d[k] = readField("app_"+k, "number"));
+  act(() => api("/api/app", "POST", d), "Zapisano").then(r => r && r.restart_filter && toast("Zapisano – uruchom filtr ponownie, aby zastosować"));
+}
+
+// progi
+function renderThresholds() {
+  const t = (S.best || {}).thresholds || {};
+  const spam = t.spam?.value, warn = t.warning?.value;
+  if (document.activeElement?.id !== "thrSpam") document.getElementById("thrSpam").value = spam ?? "";
+  if (document.activeElement?.id !== "thrWarn") document.getElementById("thrWarn").value = warn ?? "";
+  const sc = document.getElementById("thrScale");
+  sc.style.setProperty("--w", (100 * (warn || 0)) + "%"); sc.style.setProperty("--s", (100 * (spam || 0)) + "%");
+  sc.innerHTML = `<span style="left:8px">bez zmian</span><span style="left:calc(${100*(warn||0)}% + 6px)">ostrzeżenie ≥ ${warn?.toFixed(2)}</span>
+                  <span style="left:calc(${100*(spam||0)}% + 6px)">spam ≥ ${spam?.toFixed(2)}</span>`;
+  document.getElementById("thrInfo").innerHTML = spam == null ? `<div class="note">Brak progów – wytrenuj model.</div>` :
+    (t.manual ? `<div class="note">Progi ustawione ręcznie.</div>` : "") +
+    `<table><tr><th></th><th>Próg</th><th>Cel precyzji</th><th>Precyzja (CV)</th><th>Wykryty phishing (CV)</th><th>Bezpieczne oznaczone (CV)</th></tr>
+    ${["spam","warning"].map(k => { const x = t[k] || {}; return `<tr><td>${badge(k)}</td><td><b>${x.value?.toFixed(3)}</b></td>
+      <td>${pct(x.target_precision)}</td><td>${pct(x.cv_precision)}</td><td>${pct(x.cv_recall)}</td><td>${pct(x.cv_ham_flagged)}</td></tr>`; }).join("")}</table>
+    <p class="muted small">Wartości CV pochodzą z ostatniego przeliczenia; przy progach ręcznych nie są aktualne.
+      Modele: ${S.models.map(m => `${esc(m.file)} (${m.thresholds ? `spam ${m.thresholds.spam}, ostrz. ${m.thresholds.warning}` : "brak progów!"})`).join(" · ")}</p>`;
+  const dec = (S.results || {}).decisions || {};
+  document.getElementById("decTable").innerHTML = Object.keys(dec).length ? `<table><tr><th>Grupa</th><th>n</th><th>do spamu</th><th>ostrzeżenie</th><th>bez zmian</th></tr>
+    ${Object.entries(dec).map(([g, d]) => `<tr><td>${esc(g)}</td><td>${d.n}</td><td>${pct(d.spam)}</td><td>${pct(d.warning)}</td><td>${pct(d.ok)}</td></tr>`).join("")}</table>`
+    : `<span class="muted">Brak raportu – wytrenuj model.</span>`;
+}
+function saveThresholds() {
+  const spam = Number(val("thrSpam")), warning = Number(val("thrWarn"));
+  if (!(warning > 0 && warning <= spam && spam < 1)) return toast("Wymagane: 0 < ostrzeżenie ≤ spam < 1", true);
+  act(() => api("/api/thresholds", "POST", {spam, warning}), "Progi zapisane we wszystkich plikach modeli");
+}
+
+// reguły i uczenie (ustawienia)
+const SECTIONS = {attachments: "Załączniki", blocklist: "Lista ostrzeżeń CERT", trust: "Zaufani nadawcy",
+                  feedback: "Waga oznaczeń w treningu", retrain_gate: "Kontrola jakości douczania"};
+function settingsCard(sec) {
+  const cur = S.settings[sec], def = S.settings_defaults[sec];
+  return `<div class="card"><h2>${SECTIONS[sec]}</h2>${Object.keys(def).map(k => {
+      const v = cur[k], d = def[k], help = (S.settings_help[sec + "." + k] || "") +
+        (Array.isArray(d) ? "" : ` Domyślnie: ${typeof d === "boolean" ? (d ? "tak" : "nie") : d}.`);
+      const type = typeof d === "boolean" ? "checkbox" : Array.isArray(d) ? "textarea" : "number";
+      return field(`s_${sec}_${k}`, k.replaceAll("_", " "), help, Array.isArray(v) ? v.join(", ") : v, type, 'step="any" min="0"');
+    }).join("")}
+    <div class="row"><button class="btn" onclick="saveSettings('${sec}')">Zapisz</button>
+      <button class="btn secondary" onclick="resetSettings('${sec}')">Przywróć domyślne</button></div></div>`;
+}
+function renderRules() {
+  document.getElementById("ruleForms").innerHTML = ["attachments", "trust", "blocklist"].map(settingsCard).join("");
+  const bl = S.blocklist;
+  document.getElementById("blInfo").innerHTML = `<b>${bl.count.toLocaleString("pl-PL")}</b> domen · aktualizacja: ${fmtTime(bl.modified)}
+    ${bl.modified && Date.now() / 1000 - bl.modified > 2 * 86400 ? '<div class="note">Lista jest starsza niż 2 dni – zaktualizuj ją.</div>' : ""}`;
+}
+function collectSettings(sec) {
+  const def = S.settings_defaults[sec], out = {};
+  for (const k of Object.keys(def)) {
+    const d = def[k];
+    out[k] = readField(`s_${sec}_${k}`, typeof d === "boolean" ? "checkbox" : Array.isArray(d) ? "list" : "number");
+  }
+  return out;
+}
+function saveSettings(sec) { act(() => api("/api/settings", "POST", {...S.settings, [sec]: collectSettings(sec)}), "Zapisano – działa od razu, także w uruchomionym filtrze"); }
+function resetSettings(sec) { if (confirm("Przywrócić wartości domyślne tej sekcji?")) act(() => api("/api/settings/reset", "POST", {section: sec}), "Przywrócono domyślne"); }
+
+// model
+const PARAM_FIELDS = [["C","C (siła dopasowania)","Mniejsze = ostrożniejszy, prostszy model.","number"],
+  ["word_ngram","N-gramy słów (od-do)","1-2 = pojedyncze słowa i pary.","range"],
+  ["char_ngram","N-gramy znaków (od-do)","Fragmenty słów: literówki, homoglify, odmiana.","range"],
+  ["min_df","Min. liczba maili ze słowem","Rzadsze słowa są pomijane.","number"],
+  ["max_features","Maks. liczba cech (na typ)","","number"],
+  ["max_body_chars","Ile znaków treści czyta model","","number"],
+  ["engineered_features","Cechy marki/domeny/linków","Niezgodność marki i domeny, skracacze, punycode…","checkbox"],
+  ["embedding_model","Model embeddingów","Puste = wyłączone. Domyślnie intfloat/multilingual-e5-base.","text"],
+  ["embedding_scale","Waga embeddingów","Wzgl. cech TF-IDF (sprawdzone 1/2/3 – najlepsza 3).","number"]];
+function renderModel() {
+  const p = (S.best || {}).params || {};
+  document.getElementById("paramForm").innerHTML = PARAM_FIELDS.map(([k,l,h,t]) => t === "range"
+    ? field(`p_${k}`, l, h, (p[k] || []).join("-"), "text") : field(`p_${k}`, l, h, p[k] ?? "", t, 'step="any" min="0"')).join("");
+  document.getElementById("modelFiles").innerHTML = `<table><tr><th>Plik</th><th>Klient</th><th>Progi</th><th>Zmieniony</th></tr>
+    ${S.models.map(m => `<tr><td>${esc(m.file)}</td><td>${esc(m.client || "ogólny")}</td>
+      <td>${m.thresholds ? `spam ${m.thresholds.spam} · ostrz. ${m.thresholds.warning}` : '<span class="badge b-spam">brak – filtr odmówi</span>'}</td>
+      <td>${fmtTime(m.modified)}</td></tr>`).join("")}</table>`;
+}
+function saveParams() {
+  const d = {};
+  for (const [k,,,t] of PARAM_FIELDS) {
+    if (t === "range") { const m = val(`p_${k}`).match(/^\s*(\d+)\s*-\s*(\d+)\s*$/); if (!m) return toast(`${k}: wpisz np. 1-3`, true); d[k] = [+m[1], +m[2]]; }
+    else d[k] = readField(`p_${k}`, t);
+  }
+  act(() => api("/api/params", "POST", d), "Parametry zapisane – uruchom trening, aby je zastosować");
+}
+async function loadReport() { try { document.getElementById("report").textContent = (await api("/api/report")).text || "Brak raportu"; } catch {} }
+
+// uczenie
+function renderLearning() {
+  document.getElementById("learnForms").innerHTML = ["feedback", "retrain_gate"].map(settingsCard).join("") +
+    `<div class="card"><h2>Kiedy douczać</h2>${APP_FIELDS.slice(1, 3).map(([k,l,h]) => field("l_"+k, l, h, S.config.app[k], "number", 'step="any" min="0"')).join("")}
+     <div class="row"><button class="btn" onclick="saveLearnApp()">Zapisz</button></div></div>`;
+}
+function saveLearnApp() {
+  const d = {}; APP_FIELDS.slice(1, 3).forEach(([k]) => d[k] = readField("l_"+k, "number"));
+  act(() => api("/api/app", "POST", d), "Zapisano");
+}
+async function loadFeedback() {
+  const acc = val("fbAccount"); if (!acc) return;
+  const f = await api(`/api/feedback/${encodeURIComponent(acc)}`);
+  document.getElementById("fbInfo").innerHTML = `<div class="stats"><div><div class="stat">${f.counts.ham}</div><div class="muted small">bezpieczne</div></div>
+    <div><div class="stat">${f.counts.phishing}</div><div class="muted small">phishing</div></div></div>`;
+  document.getElementById("fbTable").innerHTML = `<tr><th>Czas</th><th>Oznaczenie</th><th>Decyzja modelu</th><th>Skąd</th></tr>` +
+    (f.recent.length ? f.recent.map(r => `<tr><td class="small">${esc(r.time)}</td><td>${badge(r.label === "ham" ? "ok" : "spam").replace(/>.*</, ">" + (r.label === "ham" ? "bezpieczny" : "phishing") + "<")}</td>
+      <td>${r.model_decision ? badge(r.model_decision) : "—"}</td><td class="small muted">${esc(r.kind || "")}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted">Brak oznaczeń.</td></tr>`);
+}
+
+// zaufani
+async function loadTrusted() {
+  const acc = val("trAccount"); if (!acc) return;
+  const t = await api(`/api/trusted/${encodeURIComponent(acc)}`);
+  document.getElementById("trRule").textContent = `Zaufany: adres z ≥ ${t.min_address_count} mailami albo domena firmowa z ≥ ${t.min_domain_count} mailami,
+    i tylko gdy mail przeszedł DKIM/SPF/DMARC. Usługi-przekaźniki (Google Drive, DocuSign…) nigdy nie są zaufane.`;
+  const row = (v, c, min, acts) => `<tr><td>${esc(v)}</td><td>${c}</td><td>${c >= min ? badge("ok").replace(">ok<", ">zaufany<") : '<span class="muted small">za mało</span>'}</td>
+    <td>${acts.map(([a, n]) => `<button class="btn secondary" style="padding:2px 8px" onclick="trusted('${a}', '${esc(v)}')">${n}</button>`).join(" ")}</td></tr>`;
+  document.getElementById("trAddr").innerHTML = `<tr><th>Adres</th><th>Maili</th><th></th><th></th></tr>` +
+    t.addresses.map(([a, c]) => row(a, c, t.min_address_count, [["remove", "usuń"], ["block", "zablokuj"]])).join("");
+  document.getElementById("trDom").innerHTML = `<tr><th>Domena</th><th>Maili</th><th></th><th></th></tr>` +
+    t.domains.map(([d, c]) => row(d, c, t.min_domain_count, [["remove_domain", "usuń"]])).join("");
+  document.getElementById("trBlocked").innerHTML = (t.blocked.length ? t.blocked.map(b => `<tr><td>${esc(b)}</td>
+    <td><button class="btn secondary" style="padding:2px 8px" onclick="trusted('unblock', '${esc(b)}')">odblokuj</button></td></tr>`).join("") : `<tr><td class="muted">Brak</td></tr>`);
+}
+async function trusted(action, value) {
+  const v = value ?? val("trValue"); if (!v) return toast("Wpisz adres lub domenę", true);
+  try { await api(`/api/trusted/${encodeURIComponent(val("trAccount"))}`, "POST", {action, value: v}); toast("Zapisano"); loadTrusted(); }
+  catch (e) { toast(e.message, true); }
+}
+
+// wspólne listy kont
+function fillAccountSelects() {
+  for (const id of ["msgAccount", "fbAccount", "trAccount"]) {
+    const el = document.getElementById(id), cur = el.value;
+    el.innerHTML = S.config.accounts.map(a => `<option ${a.name === cur ? "selected" : ""}>${esc(a.name)}</option>`).join("");
+  }
+  loadMessages();
+}
+
+initTabs();
+refresh().then(() => { loadReport(); });
+setInterval(refreshLive, 5000);
+setInterval(() => { if (document.getElementById("dashboard").classList.contains("active")) loadMessages(); }, 15000);
+</script>
+</body>
+</html>

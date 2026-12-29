@@ -1,0 +1,4 @@
+# Eksport wskaźników phishingu do STIX 2.1 (src/stix_export.py); aplikacja go nie potrzebuje
+-r requirements-app.txt
+stix2==3.0.2
+idna==3.20

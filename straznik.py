@@ -1,4 +1,4 @@
-"""Punkt startowy StraznikPoczty.exe."""
+# Punkt startowy StraznikPoczty.exe.
 
 import multiprocessing
 

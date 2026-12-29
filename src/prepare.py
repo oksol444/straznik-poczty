@@ -1,4 +1,4 @@
-"""Surowe maile (.eml) -> wiersze dla modelu, tą samą drogą co dane treningowe."""
+# Surowe maile (.eml) -> wiersze dla modelu, tą samą drogą co dane treningowe.
 
 import sys
 from pathlib import Path
@@ -6,18 +6,31 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import clean_dataset  # noqa: E402
 from clean_dataset import OUTPUT_FIELDS, clean_row, load_private_config, make_anonymizer  # noqa: E402
 from email_features import detect_language, message_from_bytes, parse_message  # noqa: E402
 from train_baseline import MAX_BODY_CHARS, prepare_frame  # noqa: E402
 
-_ANONYMIZER = None
+# kolumny tylko dla zaufanych nadawców, nie dla modelu
+EXTRA_FIELDS = ["auth_dkim_domain", "received_ts"]
+
+_ANON = {"key": None, "fn": None}
+
+
+def _config_key():
+    p = Path(clean_dataset.PRIVATE_CONFIG)
+    try:
+        return (str(p), p.stat().st_mtime_ns)
+    except OSError:
+        return (str(p), None)
 
 
 def _anonymizer():
-    global _ANONYMIZER
-    if _ANONYMIZER is None:
-        _ANONYMIZER = make_anonymizer(set(), load_private_config())
-    return _ANONYMIZER
+    # Przeładowanie po zmianie data/private/anonymize.json (nowe konto bez restartu).
+    key = _config_key()
+    if _ANON["fn"] is None or _ANON["key"] != key:
+        _ANON.update(key=key, fn=make_anonymizer(set(), load_private_config()))
+    return _ANON["fn"]
 
 
 def raw_row(data: bytes, msg_id: str, source: str = "app", label: str = "") -> dict:
@@ -28,11 +41,15 @@ def raw_row(data: bytes, msg_id: str, source: str = "app", label: str = "") -> d
 
 
 def prepare_emails(emails, params: dict | None = None, source: str = "app", ids=None) -> pd.DataFrame:
-    """Krótkie maile nie są pomijane - każdy mail dostaje decyzję."""
+    # Krótkie maile nie są pomijane - każdy mail dostaje decyzję.
     rows = []
+    anon = _anonymizer()
     for i, data in enumerate(emails):
         r = raw_row(data, str(ids[i]) if ids is not None else str(i), source)
-        cleaned = clean_row(r, _anonymizer(), source, min_body_chars=0)
-        rows.append({k: cleaned.get(k, "") for k in OUTPUT_FIELDS})
+        cleaned = clean_row(r, anon, source, min_body_chars=0)
+        row = {k: cleaned.get(k, "") for k in OUTPUT_FIELDS}
+        row["auth_dkim_domain"] = anon(r.get("dkim_domain", ""), source)
+        row["received_ts"] = r.get("received_ts", "")
+        rows.append(row)
     max_chars = (params or {}).get("max_body_chars", MAX_BODY_CHARS)
-    return prepare_frame(pd.DataFrame(rows, columns=OUTPUT_FIELDS).astype(str), max_chars)
+    return prepare_frame(pd.DataFrame(rows, columns=OUTPUT_FIELDS + EXTRA_FIELDS).astype(str), max_chars)

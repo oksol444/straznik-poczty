@@ -1,8 +1,4 @@
-"""Modele publiczne do dist_models/ (lekki i pełny), trenowane tylko na danych publicznych,
-bez maili właściciela i oznaczeń użytkowników.
-
-Użycie:  .venv/Scripts/python src/export_public_model.py [--only light|full]
-"""
+# Modele publiczne (domyślnie do dist_models/), bez maili właściciela, oznaczeń i historii użytkowników.
 
 import argparse
 import gzip
@@ -20,13 +16,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from decision import OK, SPAM, WARNING, decide  # noqa: E402
 from scoring import final_scores  # noqa: E402
 from train_baseline import DEFAULT_DATA, build_model, load, load_params, set_text  # noqa: E402
-from tune import TARGET_PRECISION, TARGET_PRECISION_WARNING, cross_val_scores, cv_threshold  # noqa: E402
+from tune import MAX_HAM_FPR_SPAM, MAX_HAM_FPR_WARNING, choose_thresholds, cross_val_scores  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist_models"
-PRIVATE_SOURCES = ("moje", "fb_")          # nigdy w modelu publicznym
+PRIVATE_SOURCES = ("moje", "fb_", "hist_")  # nigdy w modelu publicznym
 TEST_SOURCES = {"cert_pl"}                  # CERT 2026 - tylko test
 CALIB_N = {"pl": 70, "en": 50}  # rozmiar zestawu kalibracyjnego
+N_JOBS = 4
 EXPORT_COLUMNS = ["id", "label", "is_phishing", "language", "from_address", "from_domain", "reply_to_address",
                   "reply_to_differs", "subject", "body", "num_urls", "urls", "url_domains", "attachment_names",
                   "from_name", "auth_spf", "auth_dkim", "auth_dmarc"]
@@ -59,7 +56,7 @@ def public_frame(params) -> tuple:
 
 
 def check_privacy(bundle_model) -> list:
-    """Sprawdza, czy w słowniku modelu nie ma danych właściciela."""
+    # Sprawdza, czy w słowniku modelu nie ma danych właściciela.
     cfg_file = ROOT / "data" / "private" / "anonymize.json"
     if not cfg_file.exists():
         return []
@@ -76,7 +73,8 @@ def check_privacy(bundle_model) -> list:
     return sorted(found)
 
 
-def export_variant(key: str, train: pd.DataFrame, test: pd.DataFrame, base_params: dict, stamp: str) -> dict:
+def export_variant(key: str, train: pd.DataFrame, test: pd.DataFrame, base_params: dict, stamp: str,
+                   method: dict | None = None) -> dict:
     v = VARIANTS[key]
     params = {**base_params, "embedding_model": v["embedding_model"]}
     if not v["embedding_model"]:
@@ -84,11 +82,13 @@ def export_variant(key: str, train: pd.DataFrame, test: pd.DataFrame, base_param
     train, test = set_text(train, params["max_body_chars"]), set_text(test, params["max_body_chars"])
     t0 = time.time()
     print(f"[{key}] walidacja krzyżowa ({len(train)} maili)...")
-    oof = np.array(final_scores(cross_val_scores(params, train, train.iloc[:0]), train))
+    oof = np.array(final_scores(cross_val_scores(params, train, train.iloc[:0], jobs=N_JOBS), train))
     y = train.y.values
-    spam = cv_threshold(y, oof, TARGET_PRECISION)
-    warn = cv_threshold(y, oof, TARGET_PRECISION_WARNING)
-    thresholds = {"spam": round(spam[0], 4), "warning": round(warn[0], 4)}
+    # progi tylko z danych publicznych (poza próbą)
+    ch = choose_thresholds(y, oof, **(method or {"method": "precision"}))
+    thresholds, info = ch["thresholds"], ch["info"]
+    spam = [info["spam"][k] for k in ("value", "cv_precision", "cv_recall", "cv_ham_flagged")]
+    warn = [info["warning"][k] for k in ("value", "cv_precision", "cv_recall", "cv_ham_flagged")]
     print(f"[{key}] progi {thresholds}; trening końcowy...")
     model = build_model(params).fit(train, train.y)
     leaks = check_privacy(model)
@@ -102,7 +102,7 @@ def export_variant(key: str, train: pd.DataFrame, test: pd.DataFrame, base_param
         "cert2026_spam": acts.count(SPAM) / len(acts), "cert2026_warning": acts.count(WARNING) / len(acts),
         "cert2026_ok": acts.count(OK) / len(acts), "train_size": int(len(train)),
     }
-    bundle = {"model": model, "params": params, "thresholds": thresholds,
+    bundle = {"model": model, "params": params, "thresholds": thresholds, "thresholds_info": info,
               "postprocess": "src/scoring.py:final_scores", "decision": "src/decision.py",
               "public": True, "variant": key, "version": stamp, "metrics": metrics,
               "trained_on": sorted(set(train.source)), "requires": v["requires"]}
@@ -113,7 +113,8 @@ def export_variant(key: str, train: pd.DataFrame, test: pd.DataFrame, base_param
           f"bez reakcji {metrics['cert2026_ok']:.0%}")
     return {"id": f"phishguard-{key}", "name": v["name"], "description": v["description"], "variant": key,
             "version": stamp, "file": f.name, "sha256": sha256(f), "size": f.stat().st_size,
-            "requires": v["requires"], "thresholds": thresholds, "metrics": metrics}
+            "requires": v["requires"], "thresholds": thresholds, "thresholds_method": info["method"],
+            "metrics": metrics}
 
 
 def export_data(train: pd.DataFrame, test: pd.DataFrame) -> dict:
@@ -153,18 +154,34 @@ Modele NIE zawierają maili właściciela projektu ani oznaczeń użytkowników.
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    global OUT
+    ap = argparse.ArgumentParser(description="Modele publiczne do dist_models/ (lekki i pełny), trenowane tylko na danych publicznych, bez maili właściciela i oznaczeń użytkowników.", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--only", choices=list(VARIANTS))
+    ap.add_argument("--out", type=Path, default=OUT, help="folder wyjściowy (domyślnie dist_models)")
+    ap.add_argument("--thresholds", choices=["fpr", "precision"], default="fpr",
+                    help="fpr: wg odsetka bezpiecznych oznaczonych; precision: stara metoda (precyzja 99%%/95%%)")
+    ap.add_argument("--spam-fpr", type=float, default=MAX_HAM_FPR_SPAM)
+    ap.add_argument("--warning-fpr", type=float, default=MAX_HAM_FPR_WARNING)
+    ap.add_argument("--features-version", type=int, default=2, help="2 = cechy bez artefaktów źródeł, 1 = stare")
+    ap.add_argument("--meta-domains", choices=["none", "multi_source", "all"], default="none")
     args = ap.parse_args()
+    OUT = args.out
     OUT.mkdir(exist_ok=True)
     base = load_params()
+    if args.features_version:
+        base["features_version"] = args.features_version
+    if args.meta_domains:
+        base["meta_domains"] = args.meta_domains
+    method = {"method": args.thresholds}
+    if args.thresholds == "fpr":
+        method.update(spam_fpr=args.spam_fpr, warning_fpr=args.warning_fpr)
     stamp = time.strftime("%Y%m%d")
     train, test = public_frame(base)
     print(f"Źródła w modelu publicznym: {sorted(set(train.source))}")
     cat_file = OUT / "catalog.json"
     catalog = json.loads(cat_file.read_text(encoding="utf-8")) if cat_file.exists() else {"models": []}
     for key in ([args.only] if args.only else list(VARIANTS)):
-        entry = export_variant(key, train, test, base, stamp)
+        entry = export_variant(key, train, test, base, stamp, method)
         catalog["models"] = [m for m in catalog["models"] if m["id"] != entry["id"]] + [entry]
     catalog["data"] = export_data(train, test)
     (OUT / "LICENSES.txt").write_text(LICENSES, encoding="utf-8")

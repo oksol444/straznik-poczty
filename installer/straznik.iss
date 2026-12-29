@@ -1,6 +1,9 @@
 ﻿; Instalator Strażnika Poczty (Inno Setup 6). Budowanie: python installer/build.py
 #define AppName "Strażnik Poczty"
-#define AppVersion "1.0.3"
+; wersję podaje build.py z desktop/__init__.py (/DAppVersion=...)
+#ifndef AppVersion
+  #define AppVersion "1.0.3"
+#endif
 #define AppExe "StraznikPoczty.exe"
 
 [Setup]
@@ -9,6 +12,9 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher=Strażnik Poczty
+; TODO: wpisać prawdziwy adres strony i pomocy, zanim się je odkomentuje
+;AppPublisherURL=https://...
+;AppSupportURL=https://...
 DefaultDirName={localappdata}\Programs\StraznikPoczty
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -33,6 +39,8 @@ DisableReadyPage=yes
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
+; ta sama nazwa co w desktop/__main__.py - instalator i deinstalator proszą o zamknięcie programu
+AppMutex=StraznikPocztyMutex
 
 [Languages]
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
@@ -65,8 +73,8 @@ polish.WizardSelectTasks=Ustawienia ochrony
 polish.SelectTasksLabel2=Możesz to później zmienić w aplikacji (Ustawienia). Kliknij Dalej, aby rozpocząć instalację.
 polish.InstallingLabel=Trwa instalacja Strażnika Poczty. To potrwa kilkanaście sekund.
 polish.FinishedHeadingLabel=Gotowe! Strażnik Poczty jest zainstalowany
-polish.FinishedLabel=Po uruchomieniu kreator poprowadzi Cię przez trzy krótkie kroki: wybór sposobu oceny maili, dodanie konta pocztowego i włączenie ochrony.%n%nTwoje ustawienia i dane są zapisane w %APPDATA%\StraznikPoczty – przy aktualizacji lub deinstalacji programu zostają.
-polish.FinishedLabelNoIcons=Strażnik Poczty jest zainstalowany.%n%nTwoje ustawienia i dane są zapisane w %APPDATA%\StraznikPoczty – przy aktualizacji lub deinstalacji programu zostają.
+polish.FinishedLabel=Po uruchomieniu kreator poprowadzi Cię przez trzy krótkie kroki: wybór sposobu oceny maili, dodanie konta pocztowego i włączenie ochrony.%n%nTwoje ustawienia i dane są zapisane w Twoim profilu użytkownika Windows i zostają przy aktualizacji programu.
+polish.FinishedLabelNoIcons=Strażnik Poczty jest zainstalowany.%n%nTwoje ustawienia i dane są zapisane w Twoim profilu użytkownika Windows i zostają przy aktualizacji programu.
 polish.ClickFinish=Kliknij Zakończ.
 
 [Code]
@@ -76,6 +84,7 @@ const
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 var
   HadAutostart: Boolean;
+  PurgeData: Boolean;
 
 procedure CloseRunningApp();
 var
@@ -125,5 +134,29 @@ begin
   begin
     RegWriteStringValue(HKCU, RunKey, 'StraznikPoczty', '"' + ExpandConstant('{app}\{#AppExe}') + '" --minimized');
     Log('Przywrócono autostart z poprzedniej instalacji');
+  end;
+end;
+
+{ Deinstalacja: na życzenie usuwa też dane i hasła (przy aktualizacji deinstalator działa po cichu i nic nie pyta). }
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Code: Integer;
+begin
+  if (CurUninstallStep = usUninstall) and not UninstallSilent then
+  begin
+    PurgeData := MsgBox('Usunąć także Twoje dane i zapisane hasła?' + #13#10#13#10 +
+      'Zostaną usunięte ustawienia, konta pocztowe, historia ocen, Twoje oznaczenia oraz hasła do poczty i klucze AI zapisane w Menedżerze poświadczeń Windows.' + #13#10#13#10 +
+      'Wybierz „Nie”, jeśli planujesz ponowną instalację – wszystko zostanie zachowane.',
+      mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
+    if PurgeData and FileExists(ExpandConstant('{app}\{#AppExe}')) then
+      { hasła usuwa sam program - zna nazwy kont z konfiguracji }
+      Exec(ExpandConstant('{app}\{#AppExe}'), '--purge-secrets', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
+  if (CurUninstallStep = usPostUninstall) and PurgeData then
+  begin
+    if DelTree(ExpandConstant('{userappdata}\StraznikPoczty'), True, True, True) then
+      Log('Usunięto dane użytkownika')
+    else
+      Log('Nie udało się usunąć wszystkich danych użytkownika');
   end;
 end;

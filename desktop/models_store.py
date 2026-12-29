@@ -1,8 +1,9 @@
-"""Katalog modeli (folder albo URL z catalog.json). Pliki są sprawdzane sumą SHA-256."""
+# Katalog modeli (folder albo URL z catalog.json).
 
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import urllib.request
 from pathlib import Path
@@ -25,18 +26,73 @@ def app_settings() -> dict:
 def save_app_settings(**kw):
     d = app_settings()
     d.update(kw)
-    APP_SETTINGS.parent.mkdir(parents=True, exist_ok=True)
-    APP_SETTINGS.write_text(json.dumps(d, indent=2, ensure_ascii=False), encoding="utf-8")
+    paths.write_atomic(APP_SETTINGS, json.dumps(d, indent=2, ensure_ascii=False))
 
 
 def _is_url(s: str) -> bool:
-    return s.startswith(("http://", "https://"))
+    return s.lower().startswith(("http://", "https://"))
+
+
+def check_source(source: str) -> str:
+    # Dozwolone: adres https albo istniejący folder.
+    s = (source or "").strip()
+    if s.lower().startswith("https://"):
+        return s
+    if _is_url(s) or "://" in s:
+        raise ValueError("Adres katalogu modeli musi zaczynać się od https://")
+    if not Path(s).is_dir():
+        raise ValueError(f"Nie ma takiego folderu: {s}")
+    return s
+
+
+SAFE_NAME = re.compile(r"^[\w][\w.-]{0,120}$", re.ASCII)
+
+
+def safe_name(name, suffixes) -> str:
+    # Sama nazwa pliku z katalogu - bez ścieżek (ochrona przed zapisem poza folderem).
+    if not isinstance(name, str) or Path(name).name != name or not SAFE_NAME.match(name) or ".." in name:
+        raise RuntimeError(f"Niedozwolona nazwa pliku w katalogu modeli: {name!r}")
+    if not name.lower().endswith(tuple(suffixes)):
+        raise RuntimeError(f"Nieoczekiwany typ pliku w katalogu modeli: {name}")
+    return name
+
+
+def _check_catalog(cat: dict) -> dict:
+    if not isinstance(cat, dict) or not isinstance(cat.get("models", []), list):
+        raise RuntimeError("Niepoprawny format katalogu")
+    for m in cat.get("models", []):
+        safe_name(m.get("file"), (".joblib",))
+        if m["file"].startswith("client_"):  # nazwy zarezerwowane dla modeli klienta
+            raise RuntimeError(f"Niedozwolona nazwa pliku w katalogu modeli: {m['file']}")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(m.get("sha256", ""))):
+            raise RuntimeError(f"Brak poprawnej sumy kontrolnej dla {m.get('file')}")
+    for item in (cat.get("data") or {}).values():
+        safe_name(item.get("file"), DATA_SUFFIXES)
+        if not re.fullmatch(r"[0-9a-f]{64}", str(item.get("sha256", ""))):
+            raise RuntimeError(f"Brak poprawnej sumy kontrolnej dla {item.get('file')}")
+    if cat.get("licenses"):
+        safe_name(cat["licenses"], (".txt", ".md"))
+    return cat
+
+
+DATA_SUFFIXES = (".jsonl", ".csv", ".csv.gz", ".json", ".txt")
+
+
+class _HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
+    # Przekierowanie z https na http byłoby obejściem zasady "tylko https".
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not newurl.lower().startswith("https://"):
+            raise RuntimeError("Serwer katalogu przekierował na adres bez https - przerwano")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def _read(source: str, name: str) -> bytes:
     if _is_url(source):
-        req = urllib.request.Request(source.rstrip("/") + "/" + name, headers={"User-Agent": "StraznikPoczty/1.0"})
-        with urllib.request.urlopen(req, timeout=120) as r:
+        if not source.lower().startswith("https://"):
+            raise RuntimeError("Adres katalogu modeli musi zaczynać się od https://")
+        from desktop import USER_AGENT
+        req = urllib.request.Request(source.rstrip("/") + "/" + name, headers={"User-Agent": USER_AGENT})
+        with urllib.request.build_opener(_HttpsOnlyRedirect).open(req, timeout=120) as r:
             return r.read()
     return (Path(source) / name).read_bytes()
 
@@ -44,7 +100,7 @@ def _read(source: str, name: str) -> bytes:
 def catalog() -> dict:
     src = app_settings()["model_source"]
     try:
-        cat = json.loads(_read(src, "catalog.json"))
+        cat = _check_catalog(json.loads(_read(src, "catalog.json")))
     except Exception as e:
         return {"source": src, "error": f"Nie można odczytać katalogu: {e}", "models": []}
     import extras
@@ -58,6 +114,7 @@ def catalog() -> dict:
 
 
 def _download(src, item, dest: Path, progress=None):
+    safe_name(dest.name, (".joblib",) + DATA_SUFFIXES)
     if dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() == item["sha256"]:
         return dest
     if progress:
@@ -86,7 +143,9 @@ def download_model(model_id: str, progress=None) -> Path:
         _download(cat["source"], item, DATA_DIR / item["file"], progress)
     if cat.get("licenses"):
         try:
-            (DATA_DIR / cat["licenses"]).write_bytes(_read(cat["source"], cat["licenses"]))
+            lic = safe_name(cat["licenses"], (".txt", ".md"))
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            (DATA_DIR / lic).write_bytes(_read(cat["source"], lic))
         except Exception:
             pass
     if progress:
@@ -109,7 +168,7 @@ def data_file(key: str) -> Path:
 
 
 def remove_model(name: str):
-    p = STORE / name
+    p = STORE / safe_name(name, (".joblib",))
     if p.exists() and p.suffix == ".joblib":
         p.unlink()
 

@@ -1,4 +1,4 @@
-"""Ikona w zasobniku, autostart i powiadomienia."""
+# Ikona w zasobniku, autostart i powiadomienia.
 
 import logging
 import sys
@@ -64,8 +64,7 @@ class Tray:
         menu = pystray.Menu(
             M("Otwórz", lambda: self.on_open(), default=True),
             pystray.Menu.SEPARATOR,
-            M(lambda _: "Ochrona: włączona" + (" (próbna)" if self.runner.dry_run else "") if self.runner.running
-              else "Ochrona: wyłączona", None, enabled=False),
+            M(lambda _: self.status_text(), None, enabled=False),
             M("Włącz ochronę", lambda: self._toggle(True), visible=lambda _: not self.runner.running),
             M("Wyłącz ochronę", lambda: self._toggle(False), visible=lambda _: self.runner.running),
             M("Uruchamiaj z Windowsem", lambda: set_autostart(not autostart_enabled()),
@@ -94,9 +93,19 @@ class Tray:
     def _quit(self):
         threading.Thread(target=self.on_quit, daemon=True).start()
 
+    def needs_attention(self) -> bool:
+        return bool(getattr(self.runner, "errors", None) or getattr(self.runner, "error", ""))
+
+    def status_text(self) -> str:
+        if not self.runner.running:
+            return "Ochrona: wyłączona"
+        if self.needs_attention():
+            return "Ochrona: wymaga uwagi"
+        return "Ochrona: włączona" + (" (próbna)" if self.runner.dry_run else "")
+
     def refresh(self):
         if self.icon:
-            self.icon.title = APP_NAME + (" – ochrona włączona" if self.runner.running else " – ochrona wyłączona")
+            self.icon.title = f"{APP_NAME} – {self.status_text().split(': ', 1)[1]}"[:127]
             self.icon.update_menu()
 
     def notify(self, message: str, title: str = APP_NAME):

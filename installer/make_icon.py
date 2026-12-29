@@ -1,4 +1,4 @@
-"""Generuje installer/straznik.ico i ikonę zasobnika."""
+# Generuje installer/straznik.ico i ikonę zasobnika.
 
 import struct
 import zlib

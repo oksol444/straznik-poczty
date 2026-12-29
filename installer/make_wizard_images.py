@@ -1,4 +1,4 @@
-"""Grafiki kreatora instalacji: panel boczny i mała tarcza, w kilku rozmiarach DPI."""
+# Grafiki kreatora instalacji: panel boczny i mała tarcza, w kilku rozmiarach DPI.
 
 from pathlib import Path
 
@@ -13,7 +13,7 @@ SMALL_SIZES = [58, 72, 87, 116]
 
 
 def shield_points(cx, cy, s):
-    """Obrys tarczy jak w aplikacji."""
+    # Obrys tarczy jak w aplikacji.
     def bez(p0, p1, p2, p3, n=24):
         return [tuple((1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d
                       for a, b, c, d in zip(p0, p1, p2, p3)) for t in (i / n for i in range(1, n + 1))]
@@ -25,7 +25,7 @@ def shield_points(cx, cy, s):
 
 
 def draw_shield(img, cx, cy, s):
-    """Tarcza z gradientem, rysowana w 4x dla gładkich krawędzi."""
+    # Tarcza z gradientem, rysowana w 4x dla gładkich krawędzi.
     k = 4
     big = Image.new("RGBA", (img.width * k, img.height * k), (0, 0, 0, 0))
     mask = Image.new("L", big.size, 0)

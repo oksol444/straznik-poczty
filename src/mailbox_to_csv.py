@@ -1,9 +1,4 @@
-"""Pliki mbox albo katalogi z mailami -> CSV. Wszystkie maile z wejścia dostają etykietę --label.
-
-Bez argumentów konwertuje domyślne źródła (Nazario, easy_ham, własna skrzynka).
-Przykład:
-    python -I src/mailbox_to_csv.py --source nazario --label phishing --output data/processed/nazario.csv PLIK.mbox
-"""
+# Pliki mbox albo katalogi z mailami -> CSV z etykietą --label.
 
 import argparse
 import csv
@@ -34,7 +29,7 @@ SENT_LABELS = {"wysłano", "sent"}
 
 
 def is_internal_folder_message(msg) -> bool:
-    """Wpis techniczny IMAP na początku mbox."""
+    # Wpis techniczny IMAP na początku mbox.
     return "FOLDER INTERNAL DATA" in str(msg.get("Subject", "")) or msg.get("X-IMAP") is not None
 
 
@@ -44,7 +39,7 @@ def is_sent_by_owner(msg) -> bool:
 
 
 def iter_messages(path: Path):
-    """Zwraca (id, bajty maila) z pliku mbox albo katalogu."""
+    # Zwraca (id, bajty maila) z pliku mbox albo katalogu.
     if path.is_dir():
         for f in sorted(path.iterdir()):
             if not f.is_file() or f.name in SKIP_FILES or f.name.startswith(("_", ".")):
@@ -109,7 +104,7 @@ def convert(source: str, label: str, inputs, output: Path) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Pliki mbox albo katalogi z mailami -> CSV.", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("inputs", nargs="*", type=Path, help="pliki mbox lub katalogi z mailami")
     ap.add_argument("--source", help="nazwa źródła, np. nazario")
     ap.add_argument("--label", choices=["phishing", "ham", "spam"])

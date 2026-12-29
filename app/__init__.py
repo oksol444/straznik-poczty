@@ -1,1 +1,1 @@
-"""Filtr phishingu dla skrzynek IMAP."""
+# Filtr phishingu dla skrzynek IMAP.

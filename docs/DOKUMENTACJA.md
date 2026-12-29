@@ -36,8 +36,11 @@ python -I src/clean_dataset.py       # łączenie + czyszczenie     -> data/proc
   i 75 bezpiecznych w tym samym stylu. **Tylko do treningu.**
 
 Do treningu używaj `dataset_clean.csv` (phishing vs ham). Kolumna `id` służy tylko do odszukania
-oryginału i do podziału wyników per źródło - nie jest cechą. Co jest usuwane i dlaczego: nagłówek
-pliku `src/clean_dataset.py`. Wspólne parsowanie maili: `src/email_features.py`.
+oryginału i do podziału wyników per źródło - nie jest cechą. Wspólne parsowanie maili: `src/email_features.py`.
+
+`src/clean_dataset.py` usuwa to, po czym model rozpoznawałby źródło danych zamiast phishingu: klasę spam, inne języki,
+duplikaty, stopki list, znaczniki w temacie, lata i godziny, pseudonimy z korpusów oraz dane właściciela skrzynki
+(zamieniane na `<NAME>`, `<ORG>`, `<ORG_DOMAIN>`, `<FREEMAIL>`, `<YEAR>`, `<TIME>`).
 
 Uwaga: surowe maile (zwłaszcza Nazario) zawierają prawdziwe złośliwe linki - czytaj je tylko jako tekst.
 

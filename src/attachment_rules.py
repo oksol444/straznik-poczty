@@ -1,7 +1,4 @@
-"""Ryzyko załączników. Zwykłe PDF-y, obrazy, dokumenty Office i .zip nie są oznaczane.
-
-Łączenie z modelem: wynik = 1 - (1 - p_model) * (1 - waga), wagi HIGH/MEDIUM w ustawieniach.
-"""
+# Ryzyko załączników. Wynik = 1 - (1 - model) * (1 - waga).
 
 import re
 
@@ -18,7 +15,7 @@ def _ext(name: str) -> str:
 
 
 def attachment_risk(attachment_names: str):
-    """Nazwy oddzielone '; '. Zwraca (poziom, powody)."""
+    # Nazwy oddzielone '; '.
     level, reasons = "none", []
     high, medium = set(settings.get("attachments", "high_ext")), set(settings.get("attachments", "medium_ext"))
     for name in [a for a in (attachment_names or "").split("; ") if a.strip()]:
@@ -37,7 +34,7 @@ def attachment_risk(attachment_names: str):
 
 
 def apply_rules(probabilities, attachment_names):
-    """Łączy wynik modelu z regułami (noisy-OR)."""
+    # Łączy wynik modelu z regułami (noisy-OR).
     weights = {"high": settings.get("attachments", "high_weight"),
                "medium": settings.get("attachments", "medium_weight"), "none": 0.0}
     out = []

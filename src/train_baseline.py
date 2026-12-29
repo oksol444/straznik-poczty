@@ -1,9 +1,4 @@
-"""Trening modelu TF-IDF + regresja logistyczna, raport z testów i zapis do models/.
-
-Raport: podział 80/20, CERT 2026, test na nieznanym źródle, krzywa uczenia, najsilniejsze cechy.
-
-Użycie:  .venv/Scripts/python src/train_baseline.py [--client NAZWA]
-"""
+# Trening modelu, raport z testów i zapis do models/.
 
 import argparse
 import json
@@ -66,7 +61,7 @@ def load(path: Path, max_body_chars: int = MAX_BODY_CHARS) -> pd.DataFrame:
 
 
 def prepare_frame(df: pd.DataFrame, max_body_chars: int = MAX_BODY_CHARS) -> pd.DataFrame:
-    """Oczyszczone wiersze -> kolumny wejściowe modelu (trening i aplikacja)."""
+    # Oczyszczone wiersze -> kolumny wejściowe modelu (trening i aplikacja).
     df = df.copy()
     df["y"] = pd.to_numeric(df["is_phishing"], errors="coerce").fillna(0).astype(int)
     df["source"] = df["id"].str.split("/").str[0]
@@ -90,7 +85,7 @@ import settings  # noqa: E402
 
 
 def upweight_feedback(df: pd.DataFrame, client: str | None = None) -> pd.DataFrame:
-    """Powtarza oznaczenia użytkowników (tylko w danych treningowych)."""
+    # Powtarza oznaczenia użytkowników (tylko w danych treningowych).
     fb = df.source.str.startswith("fb_")
     if not fb.any():
         return df
@@ -100,7 +95,7 @@ def upweight_feedback(df: pd.DataFrame, client: str | None = None) -> pd.DataFra
 
 
 def strat_key(df: pd.DataFrame, min_count: int = 5) -> pd.Series:
-    """Klucz podziału warstwowego; zbyt małe grupy łączone z największą o tej samej etykiecie."""
+    # Klucz podziału warstwowego; zbyt małe grupy łączone z największą o tej samej etykiecie.
     key = df["group"] + "|" + df["y"].astype(str)
     counts = key.value_counts()
     largest = {y: counts[[k for k in counts.index if k.endswith(f"|{y}")]].idxmax() for y in df["y"].unique()}
@@ -108,12 +103,11 @@ def strat_key(df: pd.DataFrame, min_count: int = 5) -> pd.Series:
     return key.where(~small, df["y"].map(largest))
 
 
-from features import (ENGINEERED_COLUMNS, EmbeddingFeatures, engineered,  # noqa: E402
-                      engineered_names, numeric, numeric_names)
+from features import (ENGINEERED_COLUMNS, NUMERIC_V2_COLUMNS, EmbeddingFeatures, MetaTokens,  # noqa: E402
+                      engineered, engineered_names, numeric, numeric_names, numeric_v2, numeric_v2_names)
 
 
 def load_thresholds(use_default: bool = False):
-    """Progi zapisane przez tune.py albo None."""
     if use_default or not BEST_PARAMS_FILE.exists():
         return None
     t = json.loads(BEST_PARAMS_FILE.read_text(encoding="utf-8")).get("thresholds")
@@ -131,6 +125,11 @@ def load_params(use_default: bool = False) -> dict:
 
 def build_model(params: dict | None = None) -> Pipeline:
     p = {**DEFAULT_PARAMS, **(params or {})}
+    # wersja 2: meta bez artefaktów źródeł, liczba linków w przedziałach, Reply-To po domenie
+    meta_v2 = [
+        ("meta", MetaTokens(p.get("meta_domains", "multi_source"), p.get("meta_min_sources", 2)), ["meta", "source"]),
+        ("num", FunctionTransformer(numeric_v2, feature_names_out=numeric_v2_names), NUMERIC_V2_COLUMNS),
+    ]
     features = ColumnTransformer([
         ("words", TfidfVectorizer(ngram_range=tuple(p["word_ngram"]), min_df=p["min_df"],
                                   max_features=p["max_features"], sublinear_tf=True, lowercase=True), "text"),
@@ -138,9 +137,10 @@ def build_model(params: dict | None = None) -> Pipeline:
         ("chars", TfidfVectorizer(analyzer="char_wb", ngram_range=tuple(p["char_ngram"]),
                                   min_df=max(3, p["min_df"]), max_features=p["max_features"],
                                   sublinear_tf=True), "text"),
+    ] + (meta_v2 if p.get("features_version", 1) >= 2 else [
         ("meta", TfidfVectorizer(token_pattern=r"\S+", lowercase=True, min_df=2), "meta"),
         ("num", FunctionTransformer(numeric, feature_names_out=numeric_names), ["reply_to_differs", "num_urls"]),
-    ] + ([("eng", FunctionTransformer(engineered, feature_names_out=engineered_names), ENGINEERED_COLUMNS)]
+    ]) + ([("eng", FunctionTransformer(engineered, feature_names_out=engineered_names), ENGINEERED_COLUMNS)]
          if p.get("engineered_features") else [])
       + ([("emb", EmbeddingFeatures(p["embedding_model"], p.get("embedding_scale", 1.0)), ["text"])]
          if p.get("embedding_model") else []))
@@ -202,7 +202,7 @@ def top_features(model: Pipeline, k=25):
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Trening modelu TF-IDF + regresja logistyczna, raport z testów i zapis do models/.", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", type=Path, default=DEFAULT_DATA)
     ap.add_argument("--default-params", action="store_true",
                     help="ignoruj models/best_params.json i użyj parametrów domyślnych")

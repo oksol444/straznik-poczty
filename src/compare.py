@@ -1,7 +1,4 @@
-"""Porównanie wariantów modelu na tych samych podziałach i miarach (każdy z własnymi progami).
-
-Użycie:  .venv/Scripts/python src/compare.py base eng
-"""
+# Porównanie wariantów modelu na tych samych podziałach, każdy z własnymi progami.
 
 import argparse
 import json
@@ -37,7 +34,7 @@ PROCESSED = Path(__file__).resolve().parent.parent / "data" / "processed"
 
 
 def moje_halves(df: pd.DataFrame):
-    """Własne maile: starsza połowa jako historia, nowsza do oceny."""
+    # Własne maile: starsza połowa jako historia, nowsza do oceny.
     from email.utils import parsedate_to_datetime
     raw = pd.read_csv(PROCESSED / "moje.csv", keep_default_na=False, dtype=str)[["id", "date"]]
 
@@ -127,7 +124,7 @@ ROWS = [  # (klucz, opis, czy wyżej = lepiej)
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Porównanie wariantów modelu na tych samych podziałach i miarach (każdy z własnymi progami).", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("variants", nargs="+", choices=list(VARIANTS))
     args = ap.parse_args()
     df = load(DEFAULT_DATA)

@@ -1,10 +1,4 @@
-"""Oznaczenia użytkowników (data/feedback/<U>/) jako dane treningowe.
-
-  add    --user U --label ham|phishing PLIKI.eml   zapisz oznaczenie
-  queue  --user U KATALOG                          maile do oznaczenia (ostrzeżenia, bliskie progów)
-  build                                            oznaczenia -> data/processed/fb_<U>_*.csv
-  stats                                            podsumowanie
-"""
+# Oznaczenia użytkowników (data/feedback/<U>/) jako dane treningowe.
 
 import argparse
 import hashlib
@@ -30,7 +24,6 @@ def _user_dir(user: str) -> Path:
 
 
 def add_bytes(user: str, label: str, data: bytes, decision: str = "", score: str = "", kind: str = "") -> str:
-    """Zapisuje oznaczenie, zwraca nazwę pliku."""
     if label not in LABELS:
         raise ValueError(f"Etykieta musi być jedną z {LABELS}")
     d = _user_dir(user)
@@ -106,14 +99,15 @@ def stats() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Oznaczenia użytkowników (data/feedback/<U>/) jako dane treningowe.")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("add"); a.add_argument("--user", required=True); a.add_argument("--label", choices=LABELS, required=True)
+    a = sub.add_parser("add", help="zapisz oznaczenie")
+    a.add_argument("--user", required=True); a.add_argument("--label", choices=LABELS, required=True)
     a.add_argument("--decision", default="", help="decyzja modelu, którą użytkownik poprawia (spam/warning/ok)")
     a.add_argument("files", nargs="+")
-    q = sub.add_parser("queue"); q.add_argument("--user", required=True); q.add_argument("folder")
+    q = sub.add_parser("queue", help="maile do oznaczenia (ostrzeżenia, bliskie progów)"); q.add_argument("--user", required=True); q.add_argument("folder")
     q.add_argument("--top", type=int, default=20)
-    sub.add_parser("build"); sub.add_parser("stats")
+    sub.add_parser("build", help="oznaczenia -> data/processed/fb_<U>_*.csv"); sub.add_parser("stats", help="podsumowanie")
     args = ap.parse_args()
     if args.cmd == "add":
         return add(args.user, args.label, args.files, args.decision)

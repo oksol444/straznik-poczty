@@ -1,4 +1,4 @@
-"""Douczanie modelu klienta. Nowy model zostaje tylko wtedy, gdy nie jest gorszy od poprzedniego."""
+# Douczanie modelu klienta.
 
 import json
 import os

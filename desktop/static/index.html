@@ -6,9 +6,10 @@
 <title>__APP__</title>
 <style>
 :root { color-scheme: dark;
-  --bg:#0a101c; --bg2:#0d1526; --side:#0c1322; --card:#111a2c; --card2:#16213a; --text:#e3e9f3; --muted:#8a99b3; --line:#1e2a42;
+  --bg:#0a101c; --bg2:#0d1526; --side:#0c1322; --card:#111a2c; --card2:#16213a; --text:#e3e9f3; --muted:#9aa8bf; --line:#1e2a42;
   --accent:#10b981; --accent2:#2dd4bf; --accent-ink:#03140d; --accent-soft:rgba(16,185,129,.13);
   --ok:#34d399; --ok-bg:rgba(52,211,153,.13); --warn:#fbbf24; --warn-bg:rgba(251,191,36,.13); --bad:#f87171; --bad-bg:rgba(248,113,113,.14);
+  --attn:#fb923c; --attn-bg:rgba(251,146,60,.14); --field:#5b6b8c;
   --code:#0b1322; --info-bg:rgba(45,212,191,.09); --shadow:0 10px 30px rgba(0,0,0,.35); --r:14px; }
 * { box-sizing:border-box; }
 html { background:var(--bg); }
@@ -19,6 +20,7 @@ body { margin:0; font:14px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,-a
 ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-thumb { background:#1f2b45; border-radius:10px; border:2px solid var(--bg); }
 a { color:var(--accent2); }
 code { background:var(--code); padding:1px 6px; border-radius:5px; font-size:12px; }
+:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 
 /* pasek boczny */
 aside { width:232px; background:linear-gradient(180deg,#0d1628,#0a111f); border-right:1px solid var(--line); padding:20px 14px; flex-shrink:0;
@@ -26,7 +28,7 @@ aside { width:232px; background:linear-gradient(180deg,#0d1628,#0a111f); border-
 .brand { display:flex; gap:11px; align-items:center; margin:0 6px 26px; }
 .brand .logo { width:38px; height:38px; border-radius:11px; display:grid; place-items:center; flex-shrink:0;
   background:linear-gradient(135deg,var(--accent),#0e9f8f); box-shadow:0 6px 18px rgba(16,185,129,.35); color:var(--accent-ink); }
-.brand b { display:block; font-size:15px; letter-spacing:.2px; } .brand small { color:var(--muted); font-size:11.5px; }
+.brand b { display:block; font-size:15px; letter-spacing:.2px; } .brand small { color:var(--muted); font-size:12px; }
 #nav button { display:flex; gap:11px; align-items:center; width:100%; text-align:left; background:none; border:0; color:var(--muted);
   padding:10px 12px; border-radius:10px; cursor:pointer; font:inherit; margin-bottom:3px; transition:background .15s,color .15s; position:relative; }
 #nav button:hover { background:rgba(255,255,255,.04); color:var(--text); }
@@ -34,8 +36,10 @@ aside { width:232px; background:linear-gradient(180deg,#0d1628,#0a111f); border-
 #nav button.active::before { content:""; position:absolute; left:-14px; top:9px; bottom:9px; width:3px; border-radius:0 3px 3px 0; background:var(--accent); }
 #nav button.active svg { color:var(--accent); }
 #nav svg { width:18px; height:18px; flex-shrink:0; }
-.side-status { margin-top:auto; padding:12px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.02); font-size:12.5px; }
-.side-status .muted { font-size:11.5px; }
+body.wiz #nav { display:none; }
+.side-status { margin-top:auto; padding:12px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.02); font-size:13px; }
+.side-status .muted { font-size:12.5px; }
+.side-status button { margin-top:8px; padding:5px 12px; font-size:13px; }
 .ico { display:inline-flex; } .ico svg { width:18px; height:18px; }
 
 /* treść */
@@ -45,51 +49,74 @@ section { display:none; animation:fade .2s ease; } section.active { display:bloc
 h2 { font-size:22px; margin:0 0 18px; letter-spacing:.2px; } h3 { font-size:14.5px; margin:0 0 10px; letter-spacing:.2px; }
 .card { background:linear-gradient(180deg,var(--card),#0f1828); border:1px solid var(--line); border-radius:var(--r); padding:18px 20px; margin-bottom:16px; }
 .grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); }
-.muted { color:var(--muted); } .small { font-size:12.5px; }
+.muted { color:var(--muted); } .small { font-size:13px; }
 .btn { background:linear-gradient(180deg,#14c993,var(--accent)); color:var(--accent-ink); border:0; border-radius:10px; padding:9px 17px; cursor:pointer;
   font:inherit; font-weight:600; transition:filter .15s, transform .05s; box-shadow:0 4px 14px rgba(16,185,129,.22); }
 .btn:hover { filter:brightness(1.08); } .btn:active { transform:translateY(1px); }
-.btn.secondary { background:var(--card2); color:var(--text); border:1px solid #2a3858; box-shadow:none; font-weight:500; }
+.btn.secondary { background:var(--card2); color:var(--text); border:1px solid #33456b; box-shadow:none; font-weight:500; }
 .btn.secondary:hover { background:#1b2846; }
-.btn.danger { background:transparent; color:var(--bad); border:1px solid rgba(248,113,113,.45); box-shadow:none; }
+.btn.danger { background:transparent; color:var(--bad); border:1px solid rgba(248,113,113,.55); box-shadow:none; }
 .btn.danger:hover { background:var(--bad-bg); }
-.btn:disabled { opacity:.45; cursor:default; filter:none; }
+.btn.solid-danger { background:var(--bad); color:#1a0606; box-shadow:none; }
+.btn:disabled, .btn:disabled:hover { background:#262f40; color:#8692a6; border:1px solid #333e52; box-shadow:none; cursor:not-allowed; filter:none; transform:none; }
+.why { color:var(--muted); font-size:13px; }
 .row { display:flex; gap:9px; flex-wrap:wrap; align-items:center; margin-top:12px; }
-label.f { display:grid; grid-template-columns:220px 1fr; gap:14px; align-items:center; padding:8px 0; border-bottom:1px solid rgba(30,42,66,.6); }
+label.f { display:grid; grid-template-columns:240px 1fr; gap:14px; align-items:center; padding:8px 0; border-bottom:1px solid rgba(30,42,66,.6); }
 label.f:last-of-type { border-bottom:0; }
-label.f span b { display:block; font-weight:600; } label.f span i { font-style:normal; color:var(--muted); font-size:12px; }
-input, select, textarea { width:100%; padding:8px 11px; border:1px solid #24324f; border-radius:9px; background:var(--code); color:var(--text); font:inherit;
+label.f span b { display:block; font-weight:600; } label.f span i { font-style:normal; color:var(--muted); font-size:13px; }
+input, select, textarea { width:100%; padding:8px 11px; border:1px solid var(--field); border-radius:9px; background:var(--code); color:var(--text); font:inherit;
   transition:border-color .15s, box-shadow .15s; }
-input:focus, select:focus, textarea:focus { outline:0; border-color:var(--accent); box-shadow:0 0 0 3px rgba(16,185,129,.18); }
+input:focus, select:focus, textarea:focus { outline:0; border-color:var(--accent); box-shadow:0 0 0 3px rgba(16,185,129,.25); }
 input[type=checkbox] { width:18px; height:18px; accent-color:var(--accent); justify-self:start; }
 textarea { min-height:64px; font-family:"Cascadia Code",ui-monospace,Consolas,monospace; font-size:12px; }
-.badge { display:inline-block; padding:2px 10px; border-radius:99px; font-size:11.5px; font-weight:600; letter-spacing:.2px; }
+.badge { display:inline-block; padding:2px 10px; border-radius:99px; font-size:12px; font-weight:600; letter-spacing:.2px; }
 .b-spam { background:var(--bad-bg); color:var(--bad); } .b-warning { background:var(--warn-bg); color:var(--warn); } .b-ok { background:var(--ok-bg); color:var(--ok); }
-.b-info { background:var(--info-bg); color:var(--accent2); }
+.b-info { background:var(--info-bg); color:var(--accent2); } .b-attn { background:var(--attn-bg); color:var(--attn); }
 .choice { border:1px solid var(--line); border-radius:var(--r); padding:18px; cursor:pointer; background:var(--card); transition:border-color .15s, background .15s; }
 .choice:hover { border-color:#2c3c5e; }
 .choice.sel { border-color:var(--accent); background:linear-gradient(180deg,rgba(16,185,129,.10),var(--card)); box-shadow:0 0 0 3px rgba(16,185,129,.12); }
-.choice h3 { margin-bottom:6px; display:flex; gap:9px; align-items:center; }
+.choice h3 { margin-bottom:6px; display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
 .chip { width:32px; height:32px; border-radius:9px; display:inline-grid; place-items:center; background:var(--accent-soft); color:var(--accent); }
 .model { border:1px solid var(--line); border-radius:12px; padding:13px 15px; margin-top:10px; background:rgba(255,255,255,.015); }
 .note { background:var(--warn-bg); color:var(--warn); padding:9px 13px; border-radius:10px; font-size:13px; margin:8px 0; border:1px solid rgba(251,191,36,.2); }
+.note.bad { background:var(--bad-bg); color:#fca5a5; border-color:rgba(248,113,113,.3); }
 .info { background:var(--info-bg); color:var(--text); padding:9px 13px; border-radius:10px; font-size:13px; margin:8px 0; border:1px solid rgba(45,212,191,.16); }
+.info ol { margin:6px 0 0; padding-left:20px; }
 table { width:100%; border-collapse:collapse; font-size:13px; } th,td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-th { color:var(--muted); font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
+th { color:var(--muted); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; }
 tr:hover td { background:rgba(255,255,255,.02); }
+.risk { font-weight:600; cursor:help; } .risk.spam { color:var(--bad); } .risk.warning { color:var(--warn); } .risk.ok { color:var(--ok); }
+.filters { display:flex; gap:9px; flex-wrap:wrap; margin-bottom:10px; } .filters input { flex:1; min-width:200px; } .filters select { width:auto; }
 .stats { display:flex; gap:28px; flex-wrap:wrap; } .stat { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
-pre { background:var(--code); padding:11px 13px; border-radius:10px; max-height:260px; overflow:auto; font-size:12px; white-space:pre-wrap; margin:8px 0 0;
+pre { background:var(--code); padding:11px 13px; border-radius:10px; max-height:220px; overflow:auto; font-size:12px; white-space:pre-wrap; margin:8px 0 0;
   font-family:"Cascadia Code",ui-monospace,Consolas,monospace; border:1px solid var(--line); }
 #job { position:fixed; right:22px; bottom:22px; width:440px; max-width:calc(100vw - 44px); display:none; box-shadow:var(--shadow); z-index:20; border-color:#2a3858; }
+#jobMsg { margin:4px 0 10px; }
+.bar { height:6px; border-radius:6px; background:#1b2640; overflow:hidden; position:relative; }
+.bar i { position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:6px; transition:width .3s; }
+.bar.indet i { width:35%; animation:indet 1.4s ease-in-out infinite; }
+@keyframes indet { from { left:-35%; } to { left:100%; } }
 #toast { position:fixed; left:50%; transform:translateX(-50%); bottom:22px; background:#1b2846; color:var(--text); border:1px solid #2a3858; padding:11px 18px;
-  border-radius:12px; display:none; z-index:30; max-width:540px; box-shadow:var(--shadow); }
+  border-radius:12px; display:none; z-index:30; max-width:560px; box-shadow:var(--shadow); align-items:flex-start; gap:12px; }
+#toast.bad { background:#1a1216; border:1px solid var(--bad); }
+#toast button { background:none; border:0; color:var(--muted); font-size:18px; line-height:1; cursor:pointer; padding:0 2px; }
 .steps { display:flex; gap:8px; margin-bottom:20px; } .steps span { flex:1; padding:9px; border-radius:10px; background:var(--card); border:1px solid var(--line);
   text-align:center; font-size:13px; color:var(--muted); }
 .steps span.on { background:var(--accent-soft); border-color:var(--accent); color:var(--text); font-weight:600; }
 .steps span.done { color:var(--ok); border-color:rgba(52,211,153,.3); }
 details summary { cursor:pointer; color:var(--muted); margin:6px 0; } details.card summary { color:var(--text); margin:0; }
-details.card[open] summary { margin-bottom:10px; }
+details.card[open] > summary { margin-bottom:10px; }
 .dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:7px; vertical-align:1px; }
+.tag { display:inline-block; font-size:12px; font-weight:600; padding:2px 9px; border-radius:99px; }
+.tag.rec { background:var(--accent-soft); color:var(--ok); } .tag.adv { background:rgba(255,255,255,.06); color:var(--muted); }
+.adv-wrap { margin-top:22px; } .adv-wrap > summary { font-size:15px; color:var(--text); margin-bottom:12px; }
+
+/* okno potwierdzenia */
+#modal { position:fixed; inset:0; background:rgba(3,7,15,.7); display:none; place-items:center; z-index:40; }
+#modal.open { display:grid; }
+#modal .card { width:460px; max-width:calc(100vw - 40px); box-shadow:var(--shadow); margin:0; }
+#modal label { display:flex; gap:10px; align-items:center; margin-top:12px; }
+#modal input[type=checkbox] { flex-shrink:0; }
 
 /* tarcza na pulpicie */
 .hero { display:flex; gap:28px; align-items:center; padding:24px 26px; position:relative; overflow:hidden; }
@@ -99,16 +126,18 @@ details.card[open] summary { margin-bottom:10px; }
 .shield svg { width:100%; height:100%; overflow:visible; }
 .shield .ring { fill:none; stroke:currentColor; stroke-width:2; opacity:.25; }
 .shield .pulse { fill:none; stroke:currentColor; stroke-width:2; transform-origin:60px 60px; opacity:0; }
-.hero.on .shield .pulse { animation:pulse 2.6s ease-out infinite; }
+.hero.on .shield .pulse, .hero.attn .shield .pulse { animation:pulse 2.6s ease-out infinite; }
 @keyframes pulse { 0% { transform:scale(.86); opacity:.55; } 100% { transform:scale(1.12); opacity:0; } }
 .shield .body { fill:color-mix(in srgb, currentColor 16%, transparent); stroke:currentColor; stroke-width:2.5; stroke-linejoin:round; }
 .shield .mark { fill:none; stroke:currentColor; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; }
 .hero h2 { margin:0 0 4px; font-size:24px; } .hero .sub { color:var(--muted); font-size:13px; }
+.attn-list { margin:10px 0 0; padding:10px 13px; border-radius:10px; background:var(--attn-bg); border:1px solid rgba(251,146,60,.3); font-size:13px; }
+.attn-list ul { margin:0; padding-left:18px; }
 .totals { display:flex; gap:12px; margin-top:14px; flex-wrap:wrap; }
 .tot { background:rgba(255,255,255,.03); border:1px solid var(--line); border-radius:12px; padding:8px 14px; min-width:104px; }
-.tot b { display:block; font-size:22px; font-variant-numeric:tabular-nums; } .tot span { color:var(--muted); font-size:12px; }
+.tot b { display:block; font-size:22px; font-variant-numeric:tabular-nums; } .tot span { color:var(--muted); font-size:13px; }
 .tot.spam b { color:var(--bad); } .tot.warn b { color:var(--warn); } .tot.okk b { color:var(--ok); }
-@media (prefers-reduced-motion: reduce) { .hero.on .shield .pulse, section { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .hero .shield .pulse, section, .bar.indet i { animation:none !important; } }
 @media (max-width:760px) { body { flex-direction:column; } aside { width:auto; height:auto; position:static; flex-direction:row; flex-wrap:wrap; gap:4px; padding:10px; }
   .brand { width:100%; margin-bottom:8px; } #nav { display:flex; flex-wrap:wrap; gap:4px; } #nav button { width:auto; } #nav button.active::before { display:none; }
   .side-status { display:none; } main { padding:16px; } label.f { grid-template-columns:1fr; } .hero { flex-direction:column; text-align:center; } .totals { justify-content:center; } }
@@ -117,58 +146,71 @@ details.card[open] summary { margin-bottom:10px; }
 <body>
 <aside>
   <div class="brand"><div class="logo"><span class="ico" data-i="shield"></span></div><div><b>__APP__</b><small>ochrona przed phishingiem</small></div></div>
-  <div id="nav"></div>
-  <div class="side-status" id="sideStatus"></div>
+  <nav id="nav" aria-label="Menu"></nav>
+  <div class="side-status" id="sideStatus" aria-live="polite"></div>
 </aside>
 <main>
 
 <!-- kreator -->
 <section id="wizard">
   <h2>Pierwsze uruchomienie</h2>
-  <div class="steps"><span id="st1">1. Silnik oceny</span><span id="st2">2. Konto pocztowe</span><span id="st3">3. Start</span></div>
+  <p class="muted" style="margin:-8px 0 16px">3 kroki, ok. 3 minuty. Przygotuj hasło do aplikacji Gmaila (albo hasło do swojej poczty).</p>
+  <div class="steps"><span id="st1">1. Sposób sprawdzania</span><span id="st2">2. Konto pocztowe</span><span id="st3">3. Start</span></div>
   <div id="wizBody"></div>
 </section>
 
 <!-- pulpit -->
 <section id="dashboard">
   <div class="card hero" id="hero">
-    <div class="shield" id="shield"></div>
+    <div class="shield" id="shield" aria-hidden="true"></div>
     <div style="flex:1;min-width:0">
-      <div id="runStatus"></div>
+      <h2 id="runTitle"></h2><div class="sub" id="runSub"></div>
+      <div id="runAttn"></div>
       <div class="totals" id="totals"></div>
       <div class="row" id="runBtns"></div>
       <p class="muted small" style="margin:10px 0 0">Tryb próbny niczego nie przenosi – pokazuje tylko, co by zrobił. Zamknięcie okna chowa aplikację do zasobnika; ochrona działa dalej.</p>
     </div>
   </div>
+  <div id="recap"></div>
   <div class="grid">
-    <div class="card"><h3>Silnik oceny</h3><div id="engineShort"></div>
-      <div class="row"><button class="btn secondary" onclick="show('engine')">Zmień</button></div></div>
+    <div class="card"><h3>Sposób sprawdzania</h3><div id="engineShort"></div>
+      <div class="row"><button class="btn secondary" data-act="show" data-t="engine">Zmień</button></div></div>
   </div>
   <div class="grid" id="accCards"></div>
-  <div class="card"><h3>Ostatnie decyzje</h3><div style="overflow:auto"><table id="decisions"></table></div></div>
+  <div class="card"><h3>Co się stało z moimi mailami</h3>
+    <div class="filters">
+      <input id="decQ" type="search" placeholder="Szukaj po nadawcy lub temacie" aria-label="Szukaj po nadawcy lub temacie">
+      <select id="decF" aria-label="Pokaż">
+        <option value="">Wszystkie</option><option value="spam">Tylko groźne (spam)</option><option value="warning">Tylko podejrzane</option><option value="ok">Tylko bezpieczne</option>
+      </select>
+    </div>
+    <div style="overflow:auto"><table id="decisions"></table></div></div>
 </section>
 
 <!-- silnik -->
 <section id="engine">
-  <h2>Silnik oceny</h2>
+  <h2>Sposób sprawdzania</h2>
   <div class="card"><h3>Obecnie</h3><div id="engineFull"></div></div>
-  <div class="grid">
-    <div class="choice" id="chML" onclick="pick('ml')"><h3><span class="chip"><span class="ico" data-i="cpu"></span></span>Mój model ML</h3>
-      <div class="muted small">Działa na Twoim komputerze. Nic nie wysyła do internetu. Uczy się na Twoich oznaczeniach.</div></div>
-    <div class="choice" id="chAI" onclick="pick('ai')"><h3><span class="chip"><span class="ico" data-i="spark"></span></span>Model AI</h3>
-      <div class="muted small">Claude, Gemini, ChatGPT albo lokalna Ollama. Wymaga klucza API (płatne za użycie) – poza Ollamą.</div></div>
+  <div class="grid" role="radiogroup" aria-label="Sposób sprawdzania">
+    <div class="choice" id="chML" role="radio" tabindex="0" aria-checked="false" data-act="pick" data-c="ml">
+      <h3><span class="chip"><span class="ico" data-i="cpu"></span></span>Mój model ML <span class="tag rec">Zalecane</span></h3>
+      <div class="muted small">Działa offline i bezpłatnie – maile nie opuszczają komputera. Uczy się na Twoich oznaczeniach.</div></div>
+    <div class="choice" id="chAI" role="radio" tabindex="0" aria-checked="false" data-act="pick" data-c="ai">
+      <h3><span class="chip"><span class="ico" data-i="spark"></span></span>Model AI <span class="tag adv">Dla zaawansowanych</span></h3>
+      <div class="muted small">Claude, Gemini, ChatGPT albo lokalna Ollama. Wymaga płatnego klucza (poza Ollamą).</div></div>
   </div>
-  <div id="mlPanel" class="card" style="display:none"></div>
-  <div id="aiPanel" class="card" style="display:none"></div>
+  <div id="mlPanel" class="card" style="display:none;margin-top:16px"></div>
+  <div id="aiPanel" class="card" style="display:none;margin-top:16px" data-form></div>
 </section>
 
 <!-- konta -->
 <section id="accounts">
   <h2>Konta pocztowe</h2>
   <div id="accForms"></div>
-  <div class="row"><button class="btn secondary" onclick="addAccount()">+ Dodaj konto</button></div>
-  <div class="card" style="margin-top:16px"><h3>Sprawdzanie poczty</h3><div id="appForm"></div>
-    <div class="row"><button class="btn" onclick="saveApp()">Zapisz</button></div></div>
+  <div id="accNew"></div>
+  <div class="row"><button class="btn secondary" data-act="addAcc">+ Dodaj konto</button></div>
+  <div class="card" style="margin-top:16px"><h3>Sprawdzanie poczty</h3><div id="appForm" data-form></div>
+    <div class="row"><button class="btn" data-act="saveApp">Zapisz</button></div></div>
 </section>
 
 <!-- uczenie -->
@@ -178,10 +220,10 @@ details.card[open] summary { margin-bottom:10px; }
     <div class="info">• Przeciągnij przeoczony phishing do folderu <b>„Phishing - zgłoś”</b>.<br>
       • Przeciągnij bezpieczny mail, który został przeniesiony lub oznaczony, do <b>„Phishing - to bezpieczne”</b>.<br>
       • Wyjęcie maila ze spamu („To nie spam”) też jest oznaczeniem.<br>
-      Model ML douczy się na oznaczeniach (z kontrolą jakości – gorszy model jest odrzucany), model AI dostanie nowe progi.</div></div>
+      Program uczy się na tych oznaczeniach. Jeśli nowa wersja wypadłaby gorzej, zostaje poprzednia.</div></div>
   <div id="learnCards"></div>
-  <div class="card"><h3>Kiedy uczyć automatycznie</h3><div id="learnApp"></div>
-    <div class="row"><button class="btn" onclick="saveLearnApp()">Zapisz</button></div></div>
+  <div class="card"><h3>Kiedy uczyć automatycznie</h3><div id="learnApp" data-form></div>
+    <div class="row"><button class="btn" data-act="saveLearnApp">Zapisz</button></div></div>
 </section>
 
 <!-- ustawienia -->
@@ -189,32 +231,43 @@ details.card[open] summary { margin-bottom:10px; }
   <h2>Ustawienia</h2>
   <div class="card"><h3>Uruchamianie i działanie w tle</h3>
     <label class="f"><span><b>Uruchamiaj z Windowsem</b><i>start w zasobniku po zalogowaniu; ochrona wraca do stanu sprzed wyłączenia</i></span>
-      <input type="checkbox" id="autostart" onchange="setAutostart(this.checked)"></label>
+      <input type="checkbox" id="autostart"></label>
     <p class="muted small" id="trayInfo"></p></div>
-  <div class="card"><h3>Komponenty dodatkowe (model pełny)</h3>
-    <div id="extrasInfo"></div>
-    <label class="f"><span><b>Folder z PyTorchem</b><i>site-packages środowiska Pythona z torch i sentence-transformers (np. …\.venv\Lib\site-packages); puste = wykryj automatycznie</i></span>
-      <input id="extrasPath"></label>
-    <div class="row"><button class="btn" onclick="saveExtras()">Zapisz i sprawdź</button></div></div>
-  <div id="ruleForms"></div>
+  <div id="ruleMain"></div>
   <div class="card"><h3>Lista ostrzeżeń CERT Polska</h3>
     <p class="muted small">Domeny niebezpiecznych stron – link do nich podnosi ocenę maila. Aktualizuj regularnie.</p>
-    <button class="btn secondary" onclick="job('/api/blocklist', {})">↻ Aktualizuj teraz</button></div>
-  <div class="card"><h3>Źródło modeli</h3>
-    <label class="f"><span><b>Katalog modeli</b><i>folder albo adres URL z catalog.json</i></span><input id="source"></label>
-    <div class="row"><button class="btn" onclick="saveSource()">Zapisz</button></div>
-    <p class="muted small" id="homeInfo"></p></div>
+    <div id="blInfo"></div>
+    <div class="row" style="margin:0 0 6px"><button class="btn secondary" data-act="blocklist">↻ Aktualizuj teraz</button></div>
+    <div data-form id="sf_blocklist"></div>
+    <div class="row"><button class="btn" data-act="saveSec" data-sec="blocklist">Zapisz</button><button class="btn secondary" data-act="resetSec" data-sec="blocklist">Przywróć domyślne</button></div></div>
+  <div class="card"><h3>O programie</h3><div id="about"></div></div>
+  <details class="adv-wrap" id="advSettings"><summary>Zaawansowane</summary>
+    <div id="ruleAdv"></div>
+    <div class="card"><h3>Źródło modeli</h3>
+      <div data-form id="srcForm"><label class="f"><span><b>Katalog modeli</b><i>folder albo adres internetowy z plikiem catalog.json</i></span><input id="source"></label></div>
+      <div class="row"><button class="btn" data-act="saveSource">Zapisz</button></div></div>
+    <div class="card" id="extrasCard"><h3>Komponenty dodatkowe (PyTorch, dla modelu pełnego)</h3>
+      <div id="extrasInfo"></div>
+      <div data-form id="extrasForm"><label class="f"><span><b>Folder z PyTorchem</b><i>site-packages środowiska Pythona z torch i sentence-transformers; puste = wykryj automatycznie</i></span>
+        <input id="extrasPath"></label></div>
+      <div class="row"><button class="btn" data-act="saveExtras">Zapisz i sprawdź</button></div></div>
+  </details>
 </section>
 
 </main>
-<div class="card" id="job"><h3 id="jobTitle"></h3><pre id="jobLines"></pre>
-  <div class="row"><button class="btn secondary" onclick="document.getElementById('job').style.display='none'">Ukryj</button></div></div>
-<div id="toast"></div>
+<div class="card" id="job" role="status" aria-live="polite"><h3 id="jobTitle"></h3><div id="jobMsg" class="small"></div>
+  <div class="bar" id="jobBar"><i></i></div>
+  <details id="jobDet"><summary class="small">Szczegóły</summary><pre id="jobLines"></pre></details>
+  <div class="row" id="jobBtns"></div></div>
+<div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button type="button" data-act="toastClose" aria-label="Zamknij">×</button></div>
+<div id="modal" aria-hidden="true"><div class="card" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <h3 id="mTitle"></h3><div id="mText" class="small"></div><div id="mCheck"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn secondary" id="mNo">Anuluj</button><button class="btn" id="mYes">OK</button></div></div></div>
 
 <script>
 const TOKEN = "__TOKEN__";
-let S = null, choice = null, wizStep = 1, aiModels = {};
-const NAV = [["dashboard","Pulpit","grid"],["engine","Silnik oceny","cpu"],["accounts","Konta pocztowe","mail"],["learning","Uczenie","trend"],["settingsTab","Ustawienia","sliders"]];
+let S = null, choice = null, wizStep = 1, aiModels = {}, decRows = [], lastJob = null, showExtras = false, wizInitFailed = false;
+const NAV = [["dashboard","Pulpit","grid"],["engine","Sposób sprawdzania","cpu"],["accounts","Konta pocztowe","mail"],["learning","Uczenie","trend"],["settingsTab","Ustawienia","sliders"]];
 const ICONS = {
   shield: '<path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   grid: '<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/>',
@@ -228,273 +281,656 @@ const ico = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function fillIcons() { document.querySelectorAll(".ico[data-i]").forEach(e => e.innerHTML = ico(e.dataset.i)); }
 
 async function api(path, method="GET", data=null) {
-  const r = await fetch(path, {method, headers:{"X-Token":TOKEN,"Content-Type":"application/json"}, body:data?JSON.stringify(data):null});
+  const headers = {"Content-Type":"application/json"}; if (TOKEN) headers["X-Token"] = TOKEN; // zwykle wystarcza ciasteczko sesji
+  const r = await fetch(path, {method, headers, credentials:"same-origin", body:data?JSON.stringify(data):null});
   const j = await r.json().catch(() => ({ok:false, error:`HTTP ${r.status}`}));
   if (j && j.ok === false) throw new Error(j.error || "Błąd"); return j;
 }
-function toast(m, bad=false) { const t=document.getElementById("toast"); t.textContent=m; t.style.background=bad?"var(--bad)":""; t.style.display="block";
-  clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", bad?7000:3000); }
-async function act(fn, msg) { try { const r = await fn(); if (msg) toast(msg); await refresh(); return r; } catch(e) { toast(e.message, true); } }
-async function job(path, data) { try { await api(path, "POST", data); document.getElementById("job").style.display="block"; await refresh(); } catch(e) { toast(e.message, true); } }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const val = id => document.getElementById(id)?.value ?? "";
+const $ = id => document.getElementById(id);
 const pct = v => v == null || isNaN(v) ? "—" : (100*v).toFixed(0) + "%";
 const time_ = t => t ? new Date(t*1000).toLocaleString("pl-PL") : "—";
-const badge = a => `<span class="badge b-${a}">${{spam:"spam",warning:"ostrzeżenie",ok:"ok"}[a]||esc(a)}</span>`;
-function field(id, label, help, v, type="text", opts="") {
-  let input = type.startsWith("select:") ? `<select id="${id}">${type.slice(7).split(",").map(o=>{const [k,n]=o.split("=");return `<option value="${k}" ${k==v?"selected":""}>${n||k}</option>`}).join("")}</select>`
-    : type==="checkbox" ? `<input type="checkbox" id="${id}" ${v?"checked":""}>` : type==="textarea" ? `<textarea id="${id}">${esc(v)}</textarea>`
-    : `<input type="${type}" id="${id}" value="${esc(v)}" ${opts}>`;
-  return `<label class="f"><span><b>${esc(label)}</b><i>${esc(help||"")}</i></span>${input}</label>`;
+const comma = (v, d=2) => v == null || isNaN(v) ? "—" : Number(v).toFixed(d).replace(".", ",");
+const active = id => $(id)?.classList.contains("active");
+
+// komunikaty: błąd zostaje do zamknięcia
+function toast(m, bad=false) { const t = $("toast"); $("toastMsg").textContent = m; t.className = bad ? "bad" : ""; t.style.display = "flex";
+  t.setAttribute("role", bad ? "alert" : "status"); clearTimeout(t._h); if (!bad) t._h = setTimeout(() => t.style.display = "none", 3500); }
+async function act(fn, msg) { try { const r = await fn(); if (msg) toast(msg); await refresh(); return r; } catch(e) { toast(friendlyErr(e.message), true); } }
+async function job(path, data, title="") {
+  try { await api(path, "POST", data); lastJob = {path, data, title}; $("job").style.display = "block"; await refresh(); return true; }
+  catch(e) { toast(friendlyErr(e.message), true); return false; } }
+
+// okno potwierdzenia zamiast confirm()
+function ask({title, text="", ok="OK", danger=false, check=null}) {
+  return new Promise(res => {
+    const m = $("modal"), prev = document.activeElement;
+    $("mTitle").textContent = title; $("mText").innerHTML = text;
+    $("mCheck").innerHTML = check ? `<label><input type="checkbox" id="mChk" checked><span>${esc(check)}</span></label>` : "";
+    const yes = $("mYes"), no = $("mNo"); yes.textContent = ok; yes.className = danger ? "btn solid-danger" : "btn";
+    m.classList.add("open"); m.setAttribute("aria-hidden", "false"); setTimeout(() => yes.focus(), 0);
+    const done = v => { m.classList.remove("open"); m.setAttribute("aria-hidden", "true"); yes.onclick = no.onclick = m.onkeydown = m.onclick = null; prev?.focus?.(); res(v); };
+    yes.onclick = () => done({checked: !!$("mChk")?.checked});
+    no.onclick = () => done(null);
+    m.onclick = e => { if (e.target === m) done(null); };
+    m.onkeydown = e => { if (e.key === "Escape") done(null);
+      if (e.key === "Tab") { const f = [...m.querySelectorAll("input,button")]; const i = f.indexOf(document.activeElement);
+        e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } };
+  });
 }
 
+// błędy techniczne -> zwykłe zdanie
+function friendlyErr(raw) {
+  const s = String(raw || "");
+  if (/set-password|Brak hasła|no password/i.test(s)) return "Brak zapisanego hasła do poczty. Wpisz hasło w zakładce Konta pocztowe.";
+  if (/AUTHENTICATIONFAILED|Invalid credentials|LOGIN failed|authentication|auth.*fail|nieprawidłow.*has|Application-specific password/i.test(s))
+    return "Poczta nie przyjęła hasła. Gmail, Yahoo i iCloud wymagają hasła do aplikacji, a nie zwykłego hasła.";
+  if (/overquota|quota/i.test(s)) return "Skrzynka pocztowa jest pełna. Usuń część wiadomości i spróbuj ponownie.";
+  if (/certificate|certyfikat/i.test(s)) return "Nie udało się bezpiecznie połączyć z serwerem poczty. Sprawdź adres serwera oraz datę i godzinę w komputerze.";
+  if (/IMAP.*(disabled|not enabled|wyłączon)|enable IMAP/i.test(s)) return "Dostęp IMAP jest wyłączony – włącz go w ustawieniach swojej poczty.";
+  if (/getaddrinfo|timed out|timeout|Connection|network|unreachable|1100[1-4]|1006[01]|EOF occurred|ssl/i.test(s)) return "Brak połączenia z serwerem poczty. Sprawdź internet i spróbuj ponownie.";
+  if (/folderu spam/i.test(s)) return "Nie znaleziono folderu spam. Wpisz jego nazwę w Konta pocztowe → Zaawansowane.";
+  if (/Trwa już zadanie/.test(s)) return s.replace(/^.*?(Trwa już zadanie)/, "$1") + ". Poczekaj, aż się skończy.";
+  if (/HTTP 403/.test(s)) return "Sesja wygasła – zamknij i otwórz okno programu ponownie.";
+  if (/Traceback|Exception|Error\b|python|\.py\b|errno|\[\w+\]/i.test(s) || !s) return "Coś poszło nie tak. Szczegóły techniczne są poniżej.";
+  return s;
+}
+const isPwdErr = s => /hasł/i.test(friendlyErr(s));
+
+// formularze: nie nadpisujemy tego, co użytkownik edytuje
+function put(el, html, sig) {
+  if (typeof el === "string") el = $(el);
+  if (!el) return false;
+  if (el.dataset.dirty === "1" || el.querySelector('[data-dirty="1"]')) return false;
+  if (sig !== undefined && el._sig === sig) return false;
+  const open = [...el.querySelectorAll("details[id]")].filter(d => d.open).map(d => d.id);
+  el.innerHTML = html; el._sig = sig;
+  open.forEach(id => { const d = $(id); if (d) d.open = true; });
+  return true;
+}
+const clean = el => { if (typeof el === "string") el = $(el); if (el) { el.dataset.dirty = ""; el._sig = null; } };
+document.addEventListener("input", e => { const f = e.target.closest("[data-form]"); if (f) f.dataset.dirty = "1"; });
+
+function field(id, label, help, v, type="text", opts="") {
+  let input = type.startsWith("select:") ? `<select id="${id}">${type.slice(7).split(",").map(o=>{const [k,n]=o.split("=");return `<option value="${esc(k)}" ${k==v?"selected":""}>${esc(n||k)}</option>`}).join("")}</select>`
+    : type==="checkbox" ? `<input type="checkbox" id="${id}" ${v?"checked":""}>` : type==="textarea" ? `<textarea id="${id}">${esc(v)}</textarea>`
+    : `<input type="${type}" id="${id}" value="${esc(v)}" ${opts}>`;
+  return `<label class="f"><span><b>${esc(label)}</b><i>${help||""}</i></span>${input}</label>`;
+}
+
+// linki zewnętrzne: w oknie pywebview target=_blank otwiera przeglądarkę systemową;
+// jeśli backend wystawi window.pywebview.api.open_url, używamy go
+function openExt(url) {
+  if (window.pywebview?.api?.open_url) { window.pywebview.api.open_url(url); return true; }
+  return !!window.open(url, "_blank", "noopener");
+}
+const ext = (url, text) => `<a href="${esc(url)}" target="_blank" rel="noopener" data-act="ext" data-url="${esc(url)}">${esc(text)}</a>`;
+
+// akcje przez data-*: bez danych w onclick
+const ACT = {
+  show: b => show(b.dataset.t),
+  fix: () => { show("accounts"); const errs = runErrors(), i = S.config.accounts.findIndex(a => errs[a.name]); // od razu do pola hasła
+    const pw = $(`a${Math.max(i, 0)}_password`); if (pw) { pw.scrollIntoView({block:"center"}); pw.focus(); } },
+  pick: b => active("wizard") ? wizPick(b.dataset.c) : pick(b.dataset.c),
+  ext: (b, e) => { if (window.pywebview?.api?.open_url) { e.preventDefault(); openExt(b.dataset.url); } },
+  toastClose: () => $("toast").style.display = "none",
+  download: b => downloadModel(b.dataset.id),
+  selectModel: b => selectModel(b.dataset.file),
+  toExtras: () => { showExtras = true; show("settingsTab"); $("advSettings").open = true; renderSettings(); $("extrasCard").scrollIntoView({block:"center"}); },
+  saveKey: () => saveKey(), loadModels: () => loadModels(), testAI: () => testAI(), calibrate: () => calibrate(),
+  saveAcc: b => saveAcc(b.dataset.i, b.dataset.wiz === "1"),
+  initAcc: b => initFromList(b.dataset.name),
+  delAcc: b => delAcc(b.dataset.name),
+  addAcc: () => addAccount(), cancelNew: b => b.closest(".card")?.remove(),
+  saveApp: () => saveApp(), saveLearnApp: () => saveLearnApp(),
+  learn: b => job("/api/learn", {account: b.dataset.name}),
+  saveSec: b => saveSec(b.dataset.sec), resetSec: b => resetSec(b.dataset.sec),
+  saveSource: () => saveSource(), saveExtras: () => saveExtras(),
+  blocklist: () => job("/api/blocklist", {}),
+  runDry: () => run(true), runFull: () => run(false), stop: () => stopRun(), toFull: () => switchToFull(),
+  recapClose: () => { localStorage.removeItem("dryRecap"); renderRecap(); },
+  jobHide: () => $("job").style.display = "none",
+  jobRetry: () => lastJob && job(lastJob.path, lastJob.data),
+  wizNext: () => { wizStep++; renderWizard(); }, wizBack: () => { wizStep--; renderWizard(); },
+  wizStart: b => run(b.dataset.dry === "1").then(() => { document.body.classList.remove("wiz"); show("dashboard"); }),
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b || b.disabled) return;
+  if (b.tagName === "A" && b.dataset.act !== "ext") e.preventDefault(); ACT[b.dataset.act]?.(b, e); });
+document.addEventListener("keydown", e => { const b = e.target.closest?.('[role="radio"][data-act]');
+  if (b && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); b.click(); } });
+
 // nawigacja
-function nav() { document.getElementById("nav").innerHTML = NAV.map(([id,n,i]) => `<button data-t="${id}" onclick="show('${id}')">${ico(i)}<span>${n}</span></button>`).join(""); fillIcons(); }
-function show(id) { document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id===id));
-  document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("active", b.dataset.t===id)); }
+function nav() { $("nav").innerHTML = NAV.map(([id,n,i]) => `<button data-act="show" data-t="${id}">${ico(i)}<span>${n}</span></button>`).join(""); fillIcons(); }
+function show(id) {
+  if (id !== "wizard") { document.body.classList.remove("wiz"); $("wizBody").innerHTML = ""; $("wizBody")._step = null; } else document.body.classList.add("wiz");
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("active", s.id===id));
+  document.querySelectorAll("#nav button").forEach(b => { b.classList.toggle("active", b.dataset.t===id); b.toggleAttribute("aria-current", b.dataset.t===id); });
+  if (S && id === "dashboard") loadDecisions();
+  if (S && id === "wizard") renderWizard();
+}
 
 // odświeżanie
 async function refresh() {
   try { S = await api("/api/state"); } catch(e) { return; }
   renderDash(); renderEngine(); renderAccounts(); renderLearning(); renderSettings(); renderJob();
   if (!document.querySelector("section.active")) show(needsWizard() ? "wizard" : "dashboard");
-  if (document.getElementById("wizard").classList.contains("active")) renderWizard();
+  else if (active("wizard")) wizTick();
 }
 const needsWizard = () => !(S.engine.configured && S.engine.ok) || !S.config.accounts.length;
-async function live() { try { S = await api("/api/state"); renderDash(); renderJob(); loadDecisions(); } catch {} }
+async function live() { try { S = await api("/api/state"); renderDash(); renderJob(); if (active("wizard")) wizTick(); if (active("accounts")) renderAccStatus(); loadDecisions(); } catch {} }
 
+// panel zadania
 function renderJob() {
-  const j = S.job, el = document.getElementById("job");
+  const j = S.job || {}, el = $("job");
   if (!j.name) return;
-  document.getElementById("jobTitle").innerHTML = `${esc(j.title)} <span class="badge ${j.status==="running"?"b-warning":j.status==="ok"?"b-ok":"b-spam"}">${{running:"trwa…",ok:"gotowe",failed:"błąd"}[j.status]}</span>`;
-  document.getElementById("jobLines").textContent = j.lines.join("\n");
+  const lines = j.lines || [], strip = l => String(l).replace(/^\d\d:\d\d:\d\d\s+/, "");
+  const errLine = strip([...lines].reverse().find(l => /BŁĄD/.test(l)) || "").replace(/^BŁĄD:\s*/, "");
+  const last = strip(lines[lines.length - 1] || "");
+  $("jobTitle").innerHTML = `${esc(j.title)} <span class="badge ${j.status==="running"?"b-warning":j.status==="ok"?"b-ok":"b-spam"}">${{running:"trwa…",ok:"gotowe",failed:"nie udało się"}[j.status]||""}</span>`;
+  const bar = $("jobBar"), m = last.match(/(\d+)\s*\/\s*(\d+)/);
+  if (j.status === "running") {
+    $("jobMsg").textContent = last ? last.slice(0, 160) : "Pracuję…";
+    bar.style.display = ""; bar.classList.toggle("indet", !m); bar.querySelector("i").style.width = m ? `${Math.min(100, 100*m[1]/m[2])}%` : "";
+  } else {
+    bar.style.display = "none";
+    $("jobMsg").innerHTML = j.status === "ok" ? `<span style="color:var(--ok)">✔ Gotowe.</span> ${esc(last.slice(0, 160))}`
+      : `<span style="color:var(--bad)">✘ Nie udało się.</span> ${esc(friendlyErr(errLine))}`;
+  }
+  const pre = $("jobLines"), atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 4;
+  pre.textContent = lines.join("\n"); if (atEnd) pre.scrollTop = pre.scrollHeight;
+  const sig = j.status + "|" + j.started;
+  if (el.dataset.sig !== sig) {
+    el.dataset.sig = sig;
+    const pwd = j.status === "failed" && isPwdErr(errLine);
+    $("jobBtns").innerHTML = (j.status === "failed" && pwd && !active("wizard") ? `<button class="btn" data-act="show" data-t="accounts">Popraw hasło</button>` : "")
+      + (j.status === "failed" && !pwd && lastJob && ["download", "blocklist", "calibrate"].includes(j.name) ? `<button class="btn" data-act="jobRetry">Spróbuj ponownie</button>` : "")
+      + `<button class="btn secondary" data-act="jobHide">${j.status === "running" ? "Ukryj" : "Zamknij"}</button>`;
+  }
   if (j.status === "running") el.style.display = "block";
-  if (j.status !== "running" && el.dataset.last === "running") { refresh(); if (document.getElementById("wizard").classList.contains("active")) renderWizard(); }
+  if (j.status !== "running" && el.dataset.last === "running") refresh();
   el.dataset.last = j.status;
 }
 
 // pulpit
+const fmtVer = v => /^\d{8}$/.test(v || "") ? `${v.slice(6,8)}.${v.slice(4,6)}.${v.slice(0,4)}` : (v || "");
+function modelFile(e) { return e.model_file || String(e.label || "").replace(/^model ML:\s*/, ""); }
+function modelName(file) {
+  const m = (S.catalog?.models || []).find(m => m.file === file);
+  if (m) return `${m.name} (offline) · wersja ${fmtVer(m.version)}`;
+  const d = String(file).match(/(\d{8})(?:_(\d{2})(\d{2}))?\.joblib$/);
+  const when = d ? fmtVer(d[1]) + (d[2] ? ` ${d[2]}:${d[3]}` : "") : "";
+  const cm = String(file).match(/^client_(.+?)_\d{8}/);
+  return (cm ? `Model douczony na koncie ${cm[1]} (offline)` : "Model własny (offline)") + (when ? ` · ${when}` : "");
+}
+function engineName(e = S.engine) {
+  if (!e?.configured) return "nie wybrano";
+  if (e.loading) return "wczytywanie…";
+  if (e.type === "llm") return `Model AI: ${S.ai_providers?.[e.provider]?.name || e.provider || ""} · ${e.model || ""}`;
+  return modelName(modelFile(e));
+}
 function engineText() {
   const e = S.engine;
-  if (!e.configured) return `<div class="note">Nie wybrano silnika oceny.</div>`;
-  if (!e.ok) return `<div class="note">Silnik nie działa: ${esc(e.error)}</div>`;
-  return `<b>${esc(e.label)}</b><div class="muted small">progi: spam ≥ ${e.thresholds.spam} · ostrzeżenie ≥ ${e.thresholds.warning}</div>`;
+  if (!e.configured) return `<div class="note">Nie wybrano sposobu sprawdzania.</div>`;
+  if (e.loading) return `<div class="muted">Wczytywanie…</div>`;
+  if (!e.ok) return `<div class="note bad">Sprawdzanie nie działa: ${esc(friendlyErr(e.error))}</div><details><summary class="small">Szczegóły</summary><pre>${esc(e.error)}</pre></details>`;
+  return `<b>${esc(engineName(e))}</b>${e.type === "ml" ? `<div class="muted small">Działa na tym komputerze – maile nie są nigdzie wysyłane.</div>` : `<div class="muted small">Maile (bez Twoich danych osobowych) są wysyłane do dostawcy AI.</div>`}
+    <details><summary class="small">Szczegóły</summary><div class="small muted">Plik: ${esc(e.type === "ml" ? modelFile(e) : e.model)} · progi: spam od ${comma(e.thresholds?.spam)}, ostrzeżenie od ${comma(e.thresholds?.warning)}</div></details>`;
 }
-const SHIELD_MARK = {on:'<path class="mark" d="m45 60 10 10 21-22"/>', dry:'<path class="mark" d="M60 46v14M60 72v1"/>',
-  off:'<path class="mark" d="m50 50 20 20M70 50 50 70"/>'};
+const SHIELD_MARK = {on:'<path class="mark" d="m45 60 10 10 21-22"/>',
+  dry:'<path class="mark" style="stroke-width:4" d="M40 61c6-8 13-12 20-12s14 4 20 12c-6 8-13 12-20 12s-14-4-20-12z"/><circle cx="60" cy="61" r="4.5" fill="currentColor"/>',
+  attn:'<path class="mark" d="M60 44v18M60 74v1"/>', off:'<path class="mark" d="m50 50 20 20M70 50 50 70"/>'};
+const accLabel = n => { const a = S.config.accounts.find(a => a.name === n); return a?.user || n; };
+function runErrors() {
+  const r = S.runner || {}, out = {};
+  if (r.errors && Object.keys(r.errors).length) for (const [n, msg] of Object.entries(r.errors)) out[n] = {msg, raw: r.error_details?.[n] || msg}; // backend daje już zwykłe zdanie
+  else if (r.error) { const m = String(r.error).match(/^([A-Za-z0-9_]+):\s*(.*)$/s); const n = m && S.config.accounts.some(a => a.name === m[1]) ? m[1] : "";
+    out[n] = {msg: friendlyErr(m && n ? m[2] : r.error), raw: r.error}; }
+  return out;
+}
+function lastOk() { const v = Object.values(S.runner?.last_ok || {}).filter(Boolean); return v.length ? Math.max(...v) : S.runner?.last_cycle; }
+function isDry() { const v = Object.values(S.accounts_state || {});
+  return v.some(a => "dry" in a) ? v.some(a => a.dry) : !!(S.runner?.running && S.runner?.dry_run); }
+function totals() { const t = {spam:0, warning:0, ok:0};
+  Object.values(S.accounts_state || {}).forEach(a => { const d = a.decisions || {}; for (const k in t) t[k] += d[k] || 0; }); return t; }
 function renderDash() {
-  const r = S.runner, mode = !r.running ? "off" : r.dry_run ? "dry" : "on";
-  const color = {on:"var(--ok)", dry:"var(--warn)", off:"var(--bad)"}[mode];
-  const hero = document.getElementById("hero");
+  const r = S.runner || {}, errs = runErrors(), nErr = Object.keys(errs).length;
+  const mode = nErr ? "attn" : !r.running ? "off" : r.dry_run ? "dry" : "on";
+  const color = {on:"var(--ok)", dry:"var(--warn)", attn:"var(--attn)", off:"var(--bad)"}[mode];
+  const hero = $("hero");
   hero.className = "card hero " + mode; hero.style.setProperty("--state", color);
-  hero.style.setProperty("--glow", {on:"rgba(16,185,129,.18)", dry:"rgba(251,191,36,.14)", off:"rgba(248,113,113,.12)"}[mode]);
-  document.getElementById("shield").innerHTML = `<svg viewBox="0 0 120 120"><circle class="pulse" cx="60" cy="60" r="56"/><circle class="ring" cx="60" cy="60" r="56"/>
-    <path class="body" d="M60 20 92 32v24c0 21-13.5 36-32 42-18.5-6-32-21-32-42V32z"/>${SHIELD_MARK[mode]}</svg>`;
-  const title = {on:"Ochrona aktywna", dry:"Tryb próbny", off:"Ochrona wyłączona"}[mode];
-  const sub = r.running ? `działa od ${time_(r.started)} · ostatnie sprawdzenie ${time_(r.last_cycle)}${r.dry_run ? " · niczego nie przenosi" : ""}`
-    : "Nowe maile nie są sprawdzane. Włącz ochronę albo zacznij od trybu próbnego.";
-  document.getElementById("runStatus").innerHTML = `<h2>${title}</h2><div class="sub">${sub}</div>` + (r.error ? `<div class="note">${esc(r.error)}</div>` : "");
-  const tot = {spam:0, warning:0, ok:0};
-  Object.values(S.accounts_state).forEach(a => { const d = a.decisions || {}; for (const k in tot) tot[k] += d[k] || 0; });
-  document.getElementById("totals").innerHTML = `<div class="tot spam"><b>${tot.spam}</b><span>przeniesione do spamu</span></div>
-    <div class="tot warn"><b>${tot.warning}</b><span>ostrzeżenia</span></div><div class="tot okk"><b>${tot.ok}</b><span>bezpieczne</span></div>`;
-  document.getElementById("runBtns").innerHTML = r.running
-    ? `<button class="btn danger" onclick="stopRun()">Wyłącz ochronę</button>` + (r.dry_run ? `<button class="btn" onclick="stopRun().then(()=>run(false))">Przełącz na pełną ochronę</button>` : "")
-    : `<button class="btn" onclick="run(false)">Włącz ochronę</button><button class="btn secondary" onclick="run(true)">Tryb próbny</button>`;
-  document.getElementById("sideStatus").innerHTML = `<span class="dot" style="background:${color}"></span><b>${title}</b>
-    <div class="muted">${S.engine.ok && !S.engine.loading ? esc(S.engine.label.replace("model ML: ", "")) : S.engine.loading ? "wczytywanie silnika…" : "brak silnika"}</div>`;
-  document.getElementById("engineShort").innerHTML = engineText();
-  document.getElementById("accCards").innerHTML = S.config.accounts.map(a => { const st = S.accounts_state[a.name]||{}, d = st.decisions||{}, fb = st.feedback||{};
-    return `<div class="card"><h3>${esc(a.user||a.name)} <span class="muted small">${esc(a.provider)}</span></h3><div class="stats">
-      <div><div class="stat">${d.spam||0}</div><div class="muted small">do spamu</div></div><div><div class="stat">${d.warning||0}</div><div class="muted small">ostrzeżenia</div></div>
-      <div><div class="stat">${d.ok||0}</div><div class="muted small">bezpieczne</div></div><div><div class="stat">${(fb.ham||0)+(fb.phishing||0)}</div><div class="muted small">oznaczenia</div></div></div></div>`; }).join("");
+  hero.style.setProperty("--glow", {on:"rgba(16,185,129,.18)", dry:"rgba(251,191,36,.14)", attn:"rgba(251,146,60,.16)", off:"rgba(248,113,113,.12)"}[mode]);
+  put("shield", `<svg viewBox="0 0 120 120"><circle class="pulse" cx="60" cy="60" r="56"/><circle class="ring" cx="60" cy="60" r="56"/>
+    <path class="body" d="M60 20 92 32v24c0 21-13.5 36-32 42-18.5-6-32-21-32-42V32z"/>${SHIELD_MARK[mode]}</svg>`, mode);
+  const title = {on:"Ochrona aktywna", dry:"Tryb próbny", attn:"Wymaga uwagi", off:"Ochrona wyłączona"}[mode];
+  $("runTitle").textContent = title;
+  const noOk = r.last_ok && !Object.keys(r.last_ok).length && nErr;
+  $("runSub").textContent = r.running ? `działa od ${time_(r.started)} · ${noOk ? "jeszcze nie udało się sprawdzić poczty" : "ostatnie sprawdzenie " + time_(lastOk())}${r.dry_run ? " · tryb próbny, niczego nie przenosi" : ""}`
+    : nErr ? "Ochrona jest wyłączona." : "Nowe maile nie są sprawdzane. Włącz ochronę albo zacznij od trybu próbnego.";
+  put("runAttn", nErr ? `<div class="attn-list"><ul>${Object.entries(errs).map(([n, e]) => `<li>${n ? `<b>${esc(accLabel(n))}</b>: ` : ""}${esc(e.msg)}</li>`).join("")}</ul>
+      <div class="row" style="margin-top:8px"><button class="btn" data-act="fix">Popraw</button></div>
+      <details id="attnDet"><summary class="small">Szczegóły</summary><pre>${esc(Object.values(errs).map(e => e.raw).join("\n"))}</pre></details></div>` : "",
+    JSON.stringify(errs));
+  const tot = totals(), dry = isDry();
+  $("totals").innerHTML = `<div class="tot spam"><b>${tot.spam}</b><span>${dry ? "przeniósłby do spamu" : "przeniesione do spamu"}</span></div>
+    <div class="tot warn"><b>${tot.warning}</b><span>${dry ? "oznaczyłby jako podejrzane" : "oznaczone jako podejrzane"}</span></div><div class="tot okk"><b>${tot.ok}</b><span>bezpieczne</span></div>`;
+  put("runBtns", r.running
+    ? `<button class="btn danger" data-act="stop">Wyłącz ochronę</button>` + (r.dry_run ? `<button class="btn" data-act="toFull">Przełącz na pełną ochronę</button>` : "")
+    : `<button class="btn" data-act="runFull">Włącz ochronę</button><button class="btn secondary" data-act="runDry">Tryb próbny</button>`, `${r.running}|${r.dry_run}`);
+  const wiz = document.body.classList.contains("wiz");
+  put("sideStatus", wiz ? `<b>Konfiguracja</b><div class="muted">krok ${wizStep} z 3</div>`
+    : `<span class="dot" style="background:${color}"></span><b>${title}</b>
+    <div class="muted">${esc(S.engine.ok ? engineName() : S.engine.configured ? "sprawdzanie nie działa" : "nie wybrano sposobu sprawdzania")}</div>
+    ${nErr ? `<button class="btn secondary" data-act="fix">Popraw</button>` : ""}`, `${wiz}|${wizStep}|${mode}|${engineName()}|${S.engine.ok}`);
+  put("engineShort", engineText(), JSON.stringify([S.engine, S.catalog?.models?.length]));
+  $("accCards").innerHTML = S.config.accounts.map(a => { const st = S.accounts_state[a.name]||{}, d = st.decisions||{}, fb = st.feedback||{}, e = errs[a.name];
+    return `<div class="card"><h3>${esc(a.user||a.name)} <span class="muted small">${esc(PROV[a.provider] || a.provider)}</span></h3>
+      ${e ? `<div class="note" style="color:var(--attn)">${esc(e.msg)}</div>` : ""}<div class="stats">
+      <div><div class="stat">${d.spam||0}</div><div class="muted small">${st.dry ? "do spamu (próbnie)" : "do spamu"}</div></div><div><div class="stat">${d.warning||0}</div><div class="muted small">podejrzane</div></div>
+      <div><div class="stat">${d.ok||0}</div><div class="muted small">bezpieczne</div></div><div><div class="stat">${(fb.ham||0)+(fb.phishing||0)}</div><div class="muted small">Twoje oznaczenia</div></div></div>
+      ${S.runner?.last_ok?.[a.name] ? `<div class="muted small" style="margin-top:8px">ostatnio sprawdzone ${time_(S.runner.last_ok[a.name])}</div>` : ""}</div>`; }).join("");
+  renderRecap();
+}
+function renderRecap() {
+  let r = null; try { r = JSON.parse(localStorage.getItem("dryRecap") || "null"); } catch {}
+  put("recap", r ? `<div class="info" style="margin:0 0 16px;display:flex;gap:12px;align-items:center"><span style="flex:1">W trybie próbnym program przeniósłby do spamu <b>${r.spam}</b>, oznaczyłby jako podejrzane <b>${r.warning}</b> i uznał za bezpieczne <b>${r.ok}</b> maili. Teraz działa pełna ochrona.</span>
+    <button class="btn secondary" data-act="recapClose">Zamknij</button></div>` : "", JSON.stringify(r));
+}
+
+// tabela: co się stało z mailem
+const shortTime = t => { if (!t) return "—"; const d = new Date(t*1000), now = new Date(), hm = d.toLocaleTimeString("pl-PL", {hour:"2-digit", minute:"2-digit"});
+  return d.toDateString() === now.toDateString() ? `dziś ${hm}` : `${d.toLocaleDateString("pl-PL", {day:"numeric", month:"short"})} ${hm}`; };
+const senderName = s => { const m = String(s || "").match(/^\s*"?([^"<]*?)"?\s*<([^>]+)>/); return m ? (m[1] || m[2]) : String(s || ""); };
+const RISK = {spam:["Wysokie","spam"], warning:["Średnie","warning"], ok:["Niskie","ok"]};
+function actionText(r) {
+  const a = String(r.action || ""), acc = S.config.accounts.find(x => x.name === r.account) || {};
+  const warnTxt = acc.provider === "gmail" ? `dodano etykietę „${acc.warning_label || "Możliwy phishing"}”` : "oznaczono flagą (gwiazdką) jako podejrzany";
+  if (a === "user-safe") return "Oznaczony przez Ciebie jako bezpieczny";
+  if (a === "user-report") return "Zgłoszony przez Ciebie jako phishing";
+  const dry = a.startsWith("dry-run:"), base = dry ? a.slice(8) : a;
+  if (dry) return "(próbnie) " + ({spam:"przeniósłby do spamu", warning:"oznaczyłby jako podejrzany", ok:"nic – zostawiłby w skrzynce", none:"nic – zostawiłby w skrzynce"}[base] || "nic");
+  return {spam:"Przeniesiono do spamu", warning: warnTxt[0].toUpperCase() + warnTxt.slice(1), none:"Nic – został w skrzynce", ok:"Nic – został w skrzynce"}[base]
+    || ({spam:"Przeniesiono do spamu", warning:"Oznaczono jako podejrzany"}[r.decision] || "Nic – został w skrzynce");
 }
 async function loadDecisions() {
-  if (!document.getElementById("dashboard").classList.contains("active")) return;
-  const rows = await api("/api/decisions" + (S.runner.dry_run ? "?dry=1" : ""));
-  document.getElementById("decisions").innerHTML = `<tr><th>Czas</th><th>Decyzja</th><th>Wynik</th><th>Od</th><th>Temat</th><th>Powody</th></tr>` +
-    (rows.length ? rows.map(r => `<tr><td class="small">${time_(r.ts)}</td><td>${badge(r.decision)}</td><td>${r.score.toFixed(2)}</td><td class="small">${esc(r.sender)}</td>
-      <td>${esc(r.subject)}</td><td class="small muted">${esc(r.reasons)}</td></tr>`).join("") : `<tr><td colspan="6" class="muted">Brak decyzji – włącz ochronę.</td></tr>`);
+  if (!active("dashboard")) return;
+  try { decRows = await api("/api/decisions" + (S.runner.dry_run ? "?dry=1" : "")); } catch { return; }
+  renderDecisions();
+}
+function renderDecisions() {
+  const q = val("decQ").trim().toLowerCase(), f = val("decF");
+  const rows = decRows.filter(r => (!f || r.decision === f) && (!q || `${r.sender} ${r.subject}`.toLowerCase().includes(q)));
+  const head = `<tr><th>Czas</th><th>Konto</th><th>Od</th><th>Temat</th><th>Ryzyko</th><th>Co zrobiono</th><th>Powód</th></tr>`;
+  let empty = "";
+  if (!rows.length) empty = decRows.length ? "Nic nie pasuje do wyszukiwania."
+    : S.runner?.running ? `Czekam na nowe maile… Sprawdzam co ${Math.round((S.config.app?.check_interval_seconds || 60))} s.`
+    : "Włącz ochronę albo tryb próbny – tutaj zobaczysz, co stało się z każdym nowym mailem.";
+  $("decisions").innerHTML = head + (rows.length ? rows.map(r => { const [w, c] = RISK[r.decision] || ["—", ""];
+    const why = r.reasons || (r.decision !== "ok" ? "Treść i linki podobne do znanych oszustw" : "");
+    return `<tr><td class="small" style="white-space:nowrap" title="${esc(time_(r.ts))}">${shortTime(r.ts)}</td><td class="small">${esc(accLabel(r.account))}</td>
+      <td class="small" title="${esc(r.sender)}">${esc(senderName(r.sender))}</td><td style="min-width:180px">${esc(r.subject)}</td>
+      <td><span class="risk ${c}" title="${r.score == null ? "Twoje oznaczenie" : `ocena ${comma(r.score)} (0 – bezpieczny, 1 – oszustwo)`}">${w}</span></td><td class="small">${esc(actionText(r))}</td>
+      <td class="small muted">${esc(why)}</td></tr>`; }).join("") : `<tr><td colspan="7" class="muted">${esc(empty)}</td></tr>`);
 }
 const run = dry => act(() => api("/api/run/start", "POST", {dry_run: dry}), dry ? "Tryb próbny włączony" : "Ochrona włączona");
-const stopRun = () => act(() => api("/api/run/stop", "POST", {}), "Ochrona wyłączona");
+async function stopRun() {
+  if (!await ask({title:"Wyłączyć ochronę?", text:"Nowe maile nie będą sprawdzane, dopóki znów jej nie włączysz.", ok:"Wyłącz", danger:true})) return;
+  return act(() => api("/api/run/stop", "POST", {}), "Ochrona wyłączona");
+}
+async function switchToFull() {
+  if (!await ask({title:"Włączyć pełną ochronę?", text:"Od teraz groźne maile będą naprawdę przenoszone do spamu, a podejrzane oznaczane.", ok:"Włącz pełną ochronę"})) return;
+  const t = totals();
+  try { await api("/api/run/stop", "POST", {}); await api("/api/run/start", "POST", {dry_run: false});
+    localStorage.setItem("dryRecap", JSON.stringify(t)); toast("Pełna ochrona włączona"); } catch(e) { toast(friendlyErr(e.message), true); }
+  await refresh(); loadDecisions();
+}
 
-// silnik
+// sposób sprawdzania
 function renderEngine() {
   const e = S.engine; let h = engineText();
-  if (e.ok && e.type === "ml" && e.metrics) h += `<div class="small muted" style="margin-top:6px">Test na prawdziwym phishingu CERT 2026: do spamu ${pct(e.metrics.cert2026_spam)}, ostrzeżenie ${pct(e.metrics.cert2026_warning)}, bez reakcji ${pct(e.metrics.cert2026_ok)}${e.client ? ` · model douczony na koncie ${esc(e.client)}` : ""}</div>`;
+  if (!choice && e.configured && !e.loading) { choice = e.type === "llm" ? "ai" : "ml"; pick(choice); } // zaznacz to, co działa
+  if (e.ok && e.type === "ml" && e.metrics?.cert2026_spam != null) h += `<div class="small muted" style="margin-top:6px">${certSentence(e.metrics)}${e.client ? ` Douczony na koncie ${esc(e.client)}.` : ""}</div>`;
   if (e.ok && e.type === "llm" && e.calibration) { const c = e.calibration;
-    h += `<div class="small muted" style="margin-top:6px">Kalibracja ${esc(c.date)}: ${c.n} maili, trafność ${pct(c.accuracy_at_warning)}, nieocenione ${c.failed}${c.feedback?`, w tym ${c.feedback} Twoich oznaczeń`:""}</div>` +
+    h += `<div class="small muted" style="margin-top:6px">Dopasowano ${esc(c.date)} na ${c.n} mailach${c.feedback?` (w tym ${c.feedback} Twoich oznaczeń)`:""}: trafność ${pct(c.accuracy_at_warning)}.</div>` +
       (c.notes?.length ? `<div class="note">${c.notes.map(esc).join("<br>")}</div>` : ""); }
-  document.getElementById("engineFull").innerHTML = h;
-  if (choice) pick(choice, true);
+  put("engineFull", h, JSON.stringify([e, S.catalog?.models?.length]));
+  if (choice === "ml") put("mlPanel", mlPanel(), mlSig());
+  markChoice();
 }
-function pick(c, keep=false, target=null) {
-  choice = c; document.getElementById("chML").classList.toggle("sel", c==="ml"); document.getElementById("chAI").classList.toggle("sel", c==="ai");
-  const ml = target ? target : document.getElementById("mlPanel"), ai = target ? target : document.getElementById("aiPanel");
-  if (!target) { ml.style.display = c==="ml" ? "block" : "none"; ai.style.display = c==="ai" ? "block" : "none"; }
-  if (c === "ml") ml.innerHTML = mlPanel(); else aiPanelRender(ai, keep);
+function markChoice() { document.querySelectorAll(".choice[data-c]").forEach(c => { const on = c.dataset.c === choice; c.classList.toggle("sel", on); c.setAttribute("aria-checked", on); }); }
+function pick(c) {
+  choice = c; markChoice();
+  $("mlPanel").style.display = c==="ml" ? "block" : "none"; $("aiPanel").style.display = c==="ai" ? "block" : "none";
+  if (c === "ml") { clean("mlPanel"); put("mlPanel", mlPanel(), mlSig()); } else { clean("aiPanel"); aiPanelRender($("aiPanel"), false); }
 }
+const N_CERT = 30;
+function certSentence(x) {
+  const n = x.cert2026_n || N_CERT, det = Math.round(((x.cert2026_spam || 0) + (x.cert2026_warning || 0)) * n), sp = Math.round((x.cert2026_spam || 0) * n);
+  return `Wykrył ${det} z ${n} prawdziwych oszustw z CERT 2026 (${sp} od razu do spamu).`;
+}
+const mlSig = () => JSON.stringify([S.catalog, S.installed, S.engine.label, S.engine.ok]);
 function mlPanel() {
-  const cat = S.catalog;
-  if (cat.error) return `<div class="note">${esc(cat.error)}</div><p class="small muted">Ustaw źródło modeli w zakładce Ustawienia.</p>`;
-  return `<h3>Modele do pobrania</h3>` + cat.models.map(m => { const x = m.metrics||{}, cur = S.engine.ok && S.engine.label.includes(m.file);
-    return `<div class="model"><b>${esc(m.name)}</b> <span class="muted small">${esc(m.version)} · ${(m.size/1e6).toFixed(1)} MB</span> ${cur?'<span class="badge b-ok">w użyciu</span>':""}
-      <div class="small">${esc(m.description)}</div>
-      <div class="small muted">Prawdziwy phishing (CERT 2026): do spamu ${pct(x.cert2026_spam)}, ostrzeżenie ${pct(x.cert2026_warning)}, bez reakcji ${pct(x.cert2026_ok)} ·
-        przy progu spam: precyzja ${pct(x.cv_precision_spam)}, wykrywa ${pct(x.cv_recall_spam)}</div>
-      ${m.missing_requirements.length ? `<div class="note">Wymaga dodatkowych komponentów: ${m.missing_requirements.join(", ")}.
-          <a href="#" onclick="show('settingsTab');return false">Ustawienia → Komponenty dodatkowe</a></div>` :
-        `<div class="row"><button class="btn" onclick="downloadModel('${m.id}')">${m.installed ? "Użyj" : "Pobierz i użyj"}</button></div>`}</div>`; }).join("") +
-    (S.installed.filter(f => f.startsWith("client_")).length ? `<h3 style="margin-top:14px">Twoje douczone modele</h3>` + S.installed.filter(f=>f.startsWith("client_")).map(f =>
-      `<div class="row"><span class="small">${esc(f)}</span><button class="btn secondary" onclick="selectModel('${esc(f)}')">Użyj</button></div>`).join("") : "");
+  const cat = S.catalog || {models:[]};
+  if (cat.error) return `<div class="note">Nie udało się wczytać listy modeli.</div><details><summary class="small">Szczegóły</summary><pre>${esc(cat.error)}</pre></details>
+    <p class="small muted">Sprawdź źródło modeli w Ustawienia → Zaawansowane.</p>`;
+  const clients = (S.installed || []).filter(f => f.startsWith("client_"));
+  return `<h3>Modele do pobrania</h3>` + cat.models.map(m => { const x = m.metrics||{}, cur = S.engine.ok && modelFile(S.engine) === m.file, need = m.missing_requirements || [];
+    return `<div class="model"><b>${esc(m.name)}</b> ${m.variant === "light" ? '<span class="tag rec">Zalecany</span>' : ""} ${cur?'<span class="badge b-ok">w użyciu</span>':""}
+      <div class="small" style="margin-top:4px">${certSentence(x)}</div>
+      <details><summary class="small">Szczegóły techniczne</summary><div class="small muted">${esc(m.description)}<br>Wersja ${esc(fmtVer(m.version))} · ${(m.size/1e6).toFixed(1)} MB ·
+        CERT 2026: do spamu ${pct(x.cert2026_spam)}, ostrzeżenie ${pct(x.cert2026_warning)}, bez reakcji ${pct(x.cert2026_ok)} ·
+        przy progu spam: precyzja ${pct(x.cv_precision_spam)}, wykrywa ${pct(x.cv_recall_spam)}</div></details>
+      ${need.length ? `<div class="note">Wymaga dodatkowych komponentów (PyTorch) – opcja dla zaawansowanych. <a href="#" data-act="toExtras">Ustawienia → Zaawansowane</a></div>` :
+        cur ? "" : `<div class="row"><button class="btn${m.variant === "light" ? "" : " secondary"}" data-act="download" data-id="${esc(m.id)}">${m.installed ? "Użyj" : "Pobierz i użyj"}</button></div>`}</div>`; }).join("") +
+    (clients.length ? `<h3 style="margin-top:14px">Twoje douczone modele</h3>` + clients.map(f =>
+      `<div class="row"><span class="small">${esc(modelName(f))}</span><button class="btn secondary" data-act="selectModel" data-file="${esc(f)}">Użyj</button></div>`).join("") : "");
 }
 const downloadModel = id => job("/api/ml/download", {id});
 const selectModel = file => act(() => api("/api/ml/select", "POST", {file}), "Wybrano model");
 
 function aiPanelRender(el, keep) {
-  const prov = keep ? (val("aiProv") || "claude") : (S.engine.provider || "claude"), P = S.ai_providers;
-  const p = P[prov], models = aiModels[prov] || [], curModel = keep ? val("aiModel") : (S.engine.model || p.default_model);
+  const P = S.ai_providers || {}, prov = keep ? (val("aiProv") || "claude") : (S.engine.provider || "claude");
+  const p = P[prov] || {}, models = aiModels[prov] || [], curModel = keep ? val("aiModel") : (S.engine.model || p.default_model || "");
+  const effort = keep ? (val("aiEffort") || "low") : (S.engine.effort || "low");
   el.innerHTML = `<h3>Model AI</h3>
     ${field("aiProv", "Dostawca", "", prov, "select:" + Object.entries(P).map(([k,v]) => `${k}=${v.name}`).join(","))}
     ${p.needs_key ? `${field("aiKey", "Klucz API", p.has_key ? "zapisany – wpisz nowy, aby zmienić" : "brak klucza", "", "password", 'placeholder="wklej klucz"')}
       <div class="small muted">Klucz utworzysz na <b>${esc(p.key_url)}</b>. Zapisuje się w Menedżerze poświadczeń Windows. Abonament ChatGPT Plus / Claude Pro nie wystarczy – potrzebny jest klucz API.</div>`
       : `<div class="small muted">Ollama musi być zainstalowana i uruchomiona (${esc(p.key_url)}), a model pobrany poleceniem <code>ollama pull …</code>.</div>`}
-    <div class="row">${p.needs_key ? `<button class="btn secondary" onclick="saveKey()">Zapisz klucz</button>` : ""}<button class="btn secondary" onclick="loadModels()">Wczytaj listę modeli</button></div>
+    <div class="row">${p.needs_key ? `<button class="btn secondary" data-act="saveKey">Zapisz klucz</button>` : ""}<button class="btn secondary" data-act="loadModels">Wczytaj listę modeli</button></div>
     ${field("aiModel", "Model", models.length ? "" : "wczytaj listę albo wpisz nazwę", curModel, models.length ? "select:" + models.join(",") : "text")}
-    ${prov === "claude" ? field("aiEffort", "Wysiłek (effort)", "niski wystarcza do klasyfikacji i jest tańszy", S.engine.effort || "low", "select:low=niski,medium=średni,high=wysoki") : ""}
-    <div class="info">🔒 Przed wysłaniem do ${esc(p.name)} aplikacja usuwa Twoje imię, adres, numery telefonów, PESEL i numery kont. Mail trafia do modelu jako dane – polecenia zawarte w mailu są ignorowane.</div>
-    <div class="info">📏 <b>Kalibracja:</b> model oceni 120 oznaczonych maili, a aplikacja wyznaczy z tego progi spam/ostrzeżenie (tą samą metodą co dla modelu ML).
-      To ok. 120 zapytań i ~200 tys. tokenów wejścia – ${prov==="ollama" ? "lokalnie, bez opłat" : prov==="gemini" ? "zwykle mieści się w darmowym limicie" : "płatne według cennika dostawcy"}.</div>
-    <div class="row"><button class="btn secondary" onclick="testAI()">Test (1 zapytanie)</button><button class="btn" onclick="calibrate()">Kalibruj i użyj</button></div>
+    ${prov === "claude" ? `<details id="aiAdv"><summary class="small">Zaawansowane</summary>${field("aiEffort", "Wysiłek modelu", "niski wystarcza do oceny maili i jest tańszy", effort, "select:low=niski,medium=średni,high=wysoki")}</details>` : ""}
+    <div class="info">🔒 Przed wysłaniem do ${esc(p.name)} program usuwa Twoje imię, adres, numery telefonów, PESEL i numery kont. Polecenia zawarte w mailu są ignorowane.</div>
+    <div class="info">📏 <b>Dopasowanie:</b> model oceni 120 przykładowych maili, a program ustali, od jakiej oceny mail trafia do spamu, a od jakiej dostaje ostrzeżenie.
+      To ok. 120 zapytań – ${prov==="ollama" ? "lokalnie, bez opłat" : prov==="gemini" ? "zwykle mieści się w darmowym limicie" : "płatne według cennika dostawcy"}.</div>
+    <div class="row"><button class="btn secondary" data-act="testAI">Test (1 zapytanie)</button><button class="btn" data-act="calibrate">Dopasuj do mojej poczty i użyj</button></div>
     <div id="aiTest" class="small"></div>`;
-  document.getElementById("aiProv").onchange = () => { const t = el; t.dataset.p = val("aiProv"); aiPanelRender(t, true); };
+  $("aiProv").onchange = () => aiPanelRender(el, true);
 }
+const aiEl = () => active("wizard") ? $("wizAI") : $("aiPanel");
 async function saveKey() { const key = val("aiKey"); if (!key) return toast("Wklej klucz", true);
-  await act(() => api("/api/ai/key", "POST", {provider: val("aiProv"), key}), "Klucz zapisany"); }
-async function loadModels() { try { const r = await api(`/api/ai/models?provider=${val("aiProv")}`); aiModels[val("aiProv")] = r.models;
-  const inWizard = document.getElementById("wizard").classList.contains("active");
-  aiPanelRender(document.getElementById(inWizard ? "wizAI" : "aiPanel"), true); toast(`Wczytano ${r.models.length} modeli`); } catch(e) { toast(e.message, true); } }
-async function testAI() { document.getElementById("aiTest").textContent = "Sprawdzam…";
+  try { await api("/api/ai/key", "POST", {provider: val("aiProv"), key}); S = await api("/api/state"); aiPanelRender(aiEl(), true); toast("Klucz zapisany"); }
+  catch(e) { toast(friendlyErr(e.message), true); } }
+async function loadModels() { try { const r = await api(`/api/ai/models?provider=${encodeURIComponent(val("aiProv"))}`); aiModels[val("aiProv")] = r.models;
+  aiPanelRender(aiEl(), true); toast(`Wczytano ${r.models.length} modeli`); } catch(e) { toast(friendlyErr(e.message), true); } }
+async function testAI() { $("aiTest").textContent = "Sprawdzam…";
   try { const r = await api("/api/ai/test", "POST", {provider: val("aiProv"), model: val("aiModel"), effort: val("aiEffort") || "low"});
-    document.getElementById("aiTest").innerHTML = `✔ Działa (${r.seconds} s): fałszywy mail „PKO” oceniony na <b>${Math.round(r.result.score*100)}/100</b> – ${esc(r.result.reasons.join("; "))}`; }
-  catch(e) { document.getElementById("aiTest").innerHTML = `<span style="color:var(--bad)">✘ ${esc(e.message)}</span>`; } }
-function calibrate() { if (!val("aiModel")) return toast("Wybierz model", true);
-  if (!confirm("Uruchomić kalibrację (ok. 120 zapytań do modelu AI)?")) return;
+    $("aiTest").innerHTML = `✔ Działa (${comma(r.seconds, 1)} s): fałszywy mail „PKO” oceniony na <b>${Math.round(r.result.score*100)}/100</b> – ${esc((r.result.reasons || []).join("; "))}`; }
+  catch(e) { $("aiTest").innerHTML = `<span style="color:var(--bad)">✘ ${esc(friendlyErr(e.message))}</span><details><summary class="small">Szczegóły</summary><pre>${esc(e.message)}</pre></details>`; } }
+async function calibrate() { if (!val("aiModel")) return toast("Wybierz model", true);
+  if (!await ask({title:"Dopasować model AI do poczty?", text:"Program wyśle ok. 120 zapytań do modelu AI. U płatnych dostawców to kosztuje według ich cennika.", ok:"Dopasuj"})) return;
   job("/api/ai/calibrate", {provider: val("aiProv"), model: val("aiModel"), effort: val("aiEffort") || "low"}); }
 
 // konta
-const ACC = [["provider","Poczta","","mail"],["user","Adres e-mail","","text"],["password","Hasło","Gmail: hasło do aplikacji · puste = bez zmian","password"]];
-const ACC_ADV = [["name","Nazwa (identyfikator)","litery, cyfry, _","text"],["host","Serwer IMAP","tylko dla „custom”","text"],["port","Port","zwykle 993","number"],
-  ["inbox","Skrzynka odbiorcza","","text"],["spam_folder","Folder spam","puste = wykryj","text"],["warning_label","Etykieta ostrzeżenia","Gmail: etykieta; inne: flaga","text"],
+const PROV = {gmail:"Gmail", wp:"WP Poczta", onet:"Onet Poczta", interia:"Interia", o2:"o2", yahoo:"Yahoo", icloud:"iCloud", outlook:"Outlook", custom:"Inna (własny serwer)"};
+const ACC_ADV = [["name","Nazwa (identyfikator)","litery, cyfry, _","text"],["host","Serwer IMAP","tylko dla „Inna (własny serwer)”","text"],["port","Port","zwykle 993","number"],
+  ["inbox","Skrzynka odbiorcza","","text"],["spam_folder","Folder spam","puste = wykryj","text"],["warning_label","Etykieta ostrzeżenia","Gmail: etykieta; inne poczty: flaga","text"],
   ["report_folder","Folder „zgłoś phishing”","","text"],["safe_folder","Folder „to bezpieczne”","","text"]];
-const HINT = {gmail:"Gmail: włącz weryfikację dwuetapową i utwórz <b>hasło do aplikacji</b> (myaccount.google.com → Bezpieczeństwo).",
-  wp:"WP: włącz dostęp IMAP w ustawieniach poczty.", onet:"Onet: włącz dostęp przez programy pocztowe (IMAP).", interia:"Interia: włącz IMAP w ustawieniach.",
-  o2:"o2: włącz IMAP w ustawieniach.", yahoo:"Yahoo: utwórz hasło do aplikacji.", icloud:"iCloud: utwórz hasło dla aplikacji (appleid.apple.com).",
-  outlook:"Outlook/Microsoft 365 wymaga logowania OAuth – jeszcze nieobsługiwane.", custom:"Podaj serwer IMAP."};
-function accForm(a, i, wiz=false) {
-  const provs = S.mail_providers.join(",");
-  return `<div class="card"><h3>${a.user ? esc(a.user) : "Nowe konto"} ${a.name ? (a.has_password ? '<span class="badge b-ok">hasło zapisane</span>' : '<span class="badge b-spam">brak hasła</span>') : ""}</h3>
-    ${ACC.map(([k,l,h,t]) => field(`a${i}_${k}`, l, h, k==="password" ? "" : a[k] ?? "", t==="mail" ? "select:"+provs : t)).join("")}
-    <div class="info small" id="a${i}_hint">${HINT[a.provider||"gmail"]||""}</div>
-    <details><summary>Zaawansowane</summary>${ACC_ADV.map(([k,l,h,t]) => field(`a${i}_${k}`, l, h, a[k] ?? "", t)).join("")}</details>
-    <input type="hidden" id="a${i}_original" value="${esc(a.name||"")}">
-    <div class="row"><button class="btn" onclick="saveAcc(${i}, ${wiz})">${wiz ? "Zapisz i przygotuj konto" : "Zapisz"}</button>
-      ${a.name && !wiz ? `<button class="btn secondary" onclick="job('/api/accounts/${esc(a.name)}/init', {})">Przygotuj konto</button>
-      <button class="btn danger" onclick="delAcc('${esc(a.name)}')">Usuń</button>` : ""}</div></div>`;
+const FLAG = "<br>Ta poczta nie ma etykiet – podejrzane maile dostaną <b>flagę (gwiazdkę)</b>, groźne trafią do spamu.";
+const HINT = {
+  gmail:`<b>Gmail wymaga hasła do aplikacji</b> (zwykłe hasło nie zadziała):<ol><li>Włącz weryfikację dwuetapową na koncie Google.</li>
+    <li>${ext("https://myaccount.google.com/apppasswords", "Otwórz stronę haseł do aplikacji")} i utwórz hasło o dowolnej nazwie, np. „Strażnik Poczty”.</li>
+    <li>Skopiuj 16-znakowe hasło i wklej je w pole „Hasło” powyżej.</li></ol>`,
+  wp:"WP: włącz dostęp przez programy pocztowe (IMAP) w ustawieniach poczty." + FLAG,
+  onet:"Onet: włącz dostęp przez programy pocztowe (IMAP) w ustawieniach poczty." + FLAG,
+  interia:"Interia: włącz IMAP w ustawieniach poczty." + FLAG, o2:"o2: włącz IMAP w ustawieniach poczty." + FLAG,
+  yahoo:"Yahoo: utwórz hasło do aplikacji w ustawieniach bezpieczeństwa konta.", icloud:"iCloud: utwórz hasło dla aplikacji na stronie appleid.apple.com.",
+  custom:"Podaj adres serwera IMAP w sekcji Zaawansowane."};
+function provSelect(id, v) {
+  const keys = (S.mail_providers || Object.keys(PROV)).filter(k => k !== "outlook");
+  return `<select id="${id}">${keys.map(k => `<option value="${esc(k)}" ${k===v?"selected":""}>${esc(PROV[k] || k)}</option>`).join("")}
+    <option value="outlook" disabled ${v==="outlook"?"selected":""}>Outlook / Microsoft 365 (wkrótce)</option></select>`;
 }
-function hookHints(i) { const s = document.getElementById(`a${i}_provider`); if (s) s.onchange = () => document.getElementById(`a${i}_hint`).innerHTML = HINT[s.value]||""; }
+function accForm(a, i, wiz=false) {
+  const isNew = !a.name, prov = a.provider || "gmail";
+  return `<div class="card" data-form id="af_${i}"><h3>${a.user ? esc(a.user) : "Nowe konto"} ${!isNew ? (a.has_password ? '<span class="badge b-ok">hasło zapisane</span>' : '<span class="badge b-spam">brak hasła</span>') : ""}</h3>
+    <label class="f"><span><b>Poczta</b><i></i></span>${provSelect(`a${i}_provider`, prov)}</label>
+    ${field(`a${i}_user`, "Adres e-mail", "", a.user ?? "", "email", 'autocomplete="off"')}
+    ${field(`a${i}_password`, "Hasło", isNew ? "Gmail, Yahoo, iCloud: hasło do aplikacji" : a.has_password ? "puste = bez zmian" : "żadne hasło nie jest zapisane – wpisz je", "", "password", 'autocomplete="new-password"')}
+    <div class="info small" id="a${i}_hint">${HINT[prov]||""}</div>
+    <details id="a${i}_adv"><summary>Zaawansowane</summary>${ACC_ADV.map(([k,l,h,t]) => field(`a${i}_${k}`, l, h, a[k] ?? "", t)).join("")}</details>
+    <input type="hidden" id="a${i}_original" value="${esc(a.name||"")}">
+    <div id="a${i}_status" aria-live="polite"></div>
+    <div class="row"><button class="btn" id="a${i}_save" data-act="saveAcc" data-i="${i}" data-wiz="${wiz?1:0}">${wiz ? "Zapisz i połącz" : "Zapisz"}</button>
+      ${!isNew && !wiz ? `<button class="btn secondary" data-act="initAcc" data-name="${esc(a.name)}">Sprawdź połączenie</button>
+      <button class="btn danger" data-act="delAcc" data-name="${esc(a.name)}">Usuń</button>` : ""}
+      ${isNew && !wiz ? `<button class="btn secondary" data-act="cancelNew">Anuluj</button>` : ""}</div></div>`;
+}
+document.addEventListener("change", e => { const m = e.target.id?.match(/^a(.+)_provider$/); if (m && $(`a${m[1]}_hint`)) $(`a${m[1]}_hint`).innerHTML = HINT[e.target.value] || ""; });
 const DEFAULT_ACC = {provider:"gmail", port:993, inbox:"INBOX", warning_label:"Możliwy phishing", report_folder:"Phishing - zgłoś", safe_folder:"Phishing - to bezpieczne"};
 function renderAccounts() {
-  document.getElementById("accForms").innerHTML = S.config.accounts.map((a,i) => accForm(a,i)).join("");
-  S.config.accounts.forEach((_,i) => hookHints(i));
-  const A = [["check_interval_seconds","Sprawdzaj co (s)"],["initial_history","Historia przy przygotowaniu konta (maile)"]];
-  document.getElementById("appForm").innerHTML = A.map(([k,l]) => field("app_"+k, l, "", S.config.app[k], "number", 'min="1"')).join("");
+  const sig = JSON.stringify(S.config.accounts);
+  put("accForms", S.config.accounts.map((a,i) => accForm(a,i)).join(""), sig);
+  renderAccStatus();
+  const A = [["check_interval_seconds","Sprawdzaj pocztę co (sekundy)"],["initial_history","Ile starszych maili przejrzeć na start","służy do poznania zaufanych nadawców"]];
+  put("appForm", A.map(([k,l,h]) => field("app_"+k, l, h||"", S.config.app[k], "number", 'min="1"')).join(""), JSON.stringify(S.config.app));
 }
-function addAccount() { const i = 900 + Math.floor(Math.random()*90); document.getElementById("accForms").insertAdjacentHTML("beforeend", accForm(DEFAULT_ACC, i)); hookHints(i); }
+function renderAccStatus() {
+  const errs = runErrors();
+  S.config.accounts.forEach((a, i) => { const el = $(`a${i}_status`); if (!el || el.dataset.lock) return; const e = errs[a.name];
+    put(el, e ? `<div class="note" style="color:var(--attn)">${esc(e.msg)}</div><details id="a${i}_err"><summary class="small">Szczegóły</summary><pre>${esc(e.raw)}</pre></details>`
+      : S.runner?.last_ok?.[a.name] ? `<div class="muted small">✔ ostatnio sprawdzone ${time_(S.runner.last_ok[a.name])}</div>` : "", JSON.stringify([e, S.runner?.last_ok?.[a.name]])); });
+}
+let newIdx = 0;
+function addAccount() { const i = "n" + (++newIdx); $("accNew").insertAdjacentHTML("beforeend", accForm(DEFAULT_ACC, i)); $(`a${i}_user`)?.focus(); }
+function accStatus(i, html, lock=true) { const el = $(`a${i}_status`); if (!el) return; el.innerHTML = html; el._sig = null; if (lock) el.dataset.lock = "1"; else delete el.dataset.lock; }
+// czeka na wynik przygotowania konta
+async function runInit(name) {
+  const t0 = Date.now()/1000 - 5;
+  await api(`/api/accounts/${encodeURIComponent(name)}/init`, "POST", {});
+  lastJob = {path:`/api/accounts/${encodeURIComponent(name)}/init`, data:{}};
+  for (let k = 0; k < 300; k++) {
+    await sleep(1000);
+    try { S = await api("/api/state"); } catch { continue; }
+    renderJob();
+    const j = S.job || {};
+    if (j.name === "init" && (j.started ?? t0) >= t0 && j.status !== "running") {
+      const err = [...(j.lines || [])].reverse().find(l => /BŁĄD/.test(l)) || "";
+      return {ok: j.status === "ok", raw: String(err).replace(/^\d\d:\d\d:\d\d\s+BŁĄD:\s*/, "")};
+    }
+  }
+  return {ok:false, raw:"Przekroczono czas oczekiwania na pocztę"};
+}
 async function saveAcc(i, wiz) {
-  const d = {original_name: val(`a${i}_original`)};
-  [...ACC, ...ACC_ADV].forEach(([k]) => d[k] = val(`a${i}_${k}`));
-  if (!d.user) return toast("Podaj adres e-mail", true);
+  const d = {original_name: val(`a${i}_original`), provider: val(`a${i}_provider`), user: val(`a${i}_user`).trim(), password: val(`a${i}_password`)};
+  ACC_ADV.forEach(([k]) => d[k] = val(`a${i}_${k}`));
+  if (!d.user) { toast("Podaj adres e-mail", true); return $(`a${i}_user`)?.focus(); }
   if (!d.name) d.name = d.user.split("@")[0].replace(/[^A-Za-z0-9_]/g, "_").slice(0, 30) || "konto";
-  if (!d.original_name && !d.password) return toast("Podaj hasło", true);
-  try { await api("/api/accounts", "POST", d); toast("Konto zapisane"); await job(`/api/accounts/${encodeURIComponent(d.name)}/init`, {});
-    if (wiz) { wizStep = 3; renderWizard(); } } catch(e) { toast(e.message, true); }
+  if (!d.original_name && !d.password) { toast("Podaj hasło", true); return $(`a${i}_password`)?.focus(); }
+  if (wiz && wizInitFailed && !d.password) { toast("Wpisz poprawne hasło", true); return $(`a${i}_password`)?.focus(); }
+  const btn = $(`a${i}_save`); btn.disabled = true;
+  let r;
+  try { r = await api("/api/accounts", "POST", d); }
+  catch(e) { btn.disabled = false; accStatus(i, `<div class="note bad">${esc(friendlyErr(e.message))}</div>`); return; }
+  const name = r.name || d.name, isNew = r.is_new ?? !d.original_name;
+  $(`a${i}_original`).value = name;
+  const form = $(`af_${i}`); if (form) form.dataset.dirty = "";
+  if (isNew || d.password) {
+    accStatus(i, `<div class="info">Łączenie z pocztą… <span class="muted">to może potrwać do minuty</span></div><div class="bar indet"><i></i></div>`);
+    let res;
+    try { res = await runInit(name); } catch(e) { res = {ok:false, raw:e.message}; }
+    btn.disabled = false;
+    if (res.ok) {
+      $(`a${i}_password`).value = ""; wizInitFailed = false;
+      accStatus(i, `<div class="info">✔ Połączono z pocztą. Foldery są gotowe.</div>`, false);
+      toast("Konto gotowe");
+      if (wiz) { wizStep = 3; renderWizard(); } else { if (String(i).startsWith("n")) form?.remove(); clean("accForms"); await refresh(); }
+    } else {
+      if (wiz) { wizInitFailed = true; if ($("wizNext2")) $("wizNext2").hidden = true; }
+      accStatus(i, `<div class="note bad">${esc(friendlyErr(res.raw))}</div><details><summary class="small">Szczegóły</summary><pre>${esc(res.raw)}</pre></details>`);
+      const pw = $(`a${i}_password`); pw?.focus(); pw?.select?.();
+      if (!wiz && String(i).startsWith("n")) { // konto już zapisane: pokazujemy je na liście z błędem
+        form?.remove(); clean("accForms"); await refresh();
+        const j = S.config.accounts.findIndex(a => a.name === name);
+        if (j >= 0) { accStatus(j, `<div class="note bad">${esc(friendlyErr(res.raw))}</div><details><summary class="small">Szczegóły</summary><pre>${esc(res.raw)}</pre></details>`); $(`a${j}_password`)?.focus(); }
+      }
+    }
+  } else {
+    btn.disabled = false; accStatus(i, "", false);
+    toast("Zapisano"); if (String(i).startsWith("n")) form?.remove(); clean("accForms"); await refresh();
+  }
 }
-const delAcc = n => confirm(`Usunąć konto ${n} z aplikacji? (maile zostają nietknięte)`) && act(() => api(`/api/accounts/${encodeURIComponent(n)}`, "DELETE"), "Usunięto");
-const saveApp = () => act(() => api("/api/app", "POST", {check_interval_seconds: +val("app_check_interval_seconds"), initial_history: +val("app_initial_history")}), "Zapisano");
+async function initFromList(name) {
+  const i = S.config.accounts.findIndex(a => a.name === name);
+  accStatus(i, `<div class="info">Łączenie z pocztą…</div><div class="bar indet"><i></i></div>`);
+  let res; try { res = await runInit(name); } catch(e) { res = {ok:false, raw:e.message}; }
+  accStatus(i, res.ok ? `<div class="info">✔ Połączenie działa.</div>` : `<div class="note bad">${esc(friendlyErr(res.raw))}</div><details><summary class="small">Szczegóły</summary><pre>${esc(res.raw)}</pre></details>`, false);
+  if (!res.ok) $(`a${i}_password`)?.focus();
+  refresh();
+}
+async function delAcc(n) {
+  const r = await ask({title:`Usunąć konto ${accLabel(n)}?`, text:"Program przestanie sprawdzać to konto i usunie zapisane hasło. Twoje maile w skrzynce zostają nietknięte.",
+    ok:"Usuń konto", danger:true, check:"Usuń także zapisane dane tego konta (historię decyzji i oznaczenia)"});
+  if (!r) return;
+  clean("accForms");
+  act(() => api(`/api/accounts/${encodeURIComponent(n)}${r.checked ? "?delete_data=1" : ""}`, "DELETE"), "Usunięto konto");
+}
+const saveApp = () => { clean("appForm"); return act(() => api("/api/app", "POST", {check_interval_seconds: +val("app_check_interval_seconds"), initial_history: +val("app_initial_history")}), "Zapisano"); };
 
 // uczenie
 function renderLearning() {
   const isAI = S.engine.type === "llm";
-  document.getElementById("learnCards").innerHTML = S.config.accounts.map(a => { const st = S.accounts_state[a.name]||{}, fb = st.feedback||{};
-    return `<div class="card"><h3>${esc(a.user||a.name)}</h3><div class="stats"><div><div class="stat">${fb.ham||0}</div><div class="muted small">bezpieczne</div></div>
-      <div><div class="stat">${fb.phishing||0}</div><div class="muted small">phishing</div></div></div>
-      <div class="row"><button class="btn" onclick="job('/api/learn', {account:'${esc(a.name)}'})" ${(fb.ham||0)+(fb.phishing||0) ? "" : "disabled"}>${isAI ? "Przelicz progi z moimi oznaczeniami" : "Douczaj model teraz"}</button></div></div>`; }).join("")
+  let h = S.config.accounts.map(a => { const st = S.accounts_state[a.name]||{}, fb = st.feedback||{}, n = (fb.ham||0)+(fb.phishing||0);
+    return `<div class="card"><h3>${esc(a.user||a.name)}</h3><div class="stats"><div><div class="stat">${fb.ham||0}</div><div class="muted small">oznaczone jako bezpieczne</div></div>
+      <div><div class="stat">${fb.phishing||0}</div><div class="muted small">zgłoszone jako phishing</div></div></div>
+      <div class="row"><button class="btn" data-act="learn" data-name="${esc(a.name)}" ${n ? "" : "disabled"}>${isAI ? "Dopasuj progi do moich oznaczeń" : "Ucz się na moich oznaczeniach"}</button>
+      ${n ? "" : `<span class="why">Najpierw oznacz kilka maili (przeciągnij je do folderów powyżej).</span>`}</div></div>`; }).join("")
     || `<div class="card muted">Dodaj konto pocztowe.</div>`;
-  const r = S.engine.retrain;
-  if (r) document.getElementById("learnCards").innerHTML += `<div class="card"><h3>Ostatnie douczanie (${esc(r.date)})</h3>
-    <table><tr><th></th><th>bezpieczne → spam</th><th>phishing → spam</th><th>CERT bez reakcji</th></tr>
-    <tr><td>przed</td><td>${r.before.ham_spam.toFixed(1)}%</td><td>${r.before.phish_spam.toFixed(1)}%</td><td>${r.before.cert_ok.toFixed(1)}%</td></tr>
-    <tr><td>po</td><td>${r.after.ham_spam.toFixed(1)}%</td><td>${r.after.phish_spam.toFixed(1)}%</td><td>${r.after.cert_ok.toFixed(1)}%</td></tr></table></div>`;
-  const L = [["retrain_min_feedback","Ucz po … nowych oznaczeniach"],["retrain_min_hours","Nie częściej niż co (h)"]];
-  document.getElementById("learnApp").innerHTML = L.map(([k,l]) => field("l_"+k, l, "", S.config.app[k], "number", 'min="0" step="any"')).join("");
+  const r = S.engine.retrain, f = v => comma(v, 1) + "%";
+  if (r) h += `<div class="card"><h3>Ostatnie uczenie (${esc(r.date)})</h3>
+    <table><tr><th></th><th>bezpieczne trafiające do spamu</th><th>phishing trafiający do spamu</th><th>przeoczone oszustwa CERT</th></tr>
+    <tr><td>przed</td><td>${f(r.before.ham_spam)}</td><td>${f(r.before.phish_spam)}</td><td>${f(r.before.cert_ok)}</td></tr>
+    <tr><td>po</td><td>${f(r.after.ham_spam)}</td><td>${f(r.after.phish_spam)}</td><td>${f(r.after.cert_ok)}</td></tr></table></div>`;
+  put("learnCards", h, h);
+  const L = [["retrain_min_feedback","Ucz się po … nowych oznaczeniach"],["retrain_min_hours","Nie częściej niż co … godzin"]];
+  put("learnApp", L.map(([k,l]) => field("l_"+k, l, "", S.config.app[k], "number", 'min="0" step="any"')).join(""), JSON.stringify(S.config.app));
 }
-const saveLearnApp = () => act(() => api("/api/app", "POST", {retrain_min_feedback: +val("l_retrain_min_feedback"), retrain_min_hours: +val("l_retrain_min_hours")}), "Zapisano");
+const saveLearnApp = () => { clean("learnApp"); return act(() => api("/api/app", "POST", {retrain_min_feedback: +val("l_retrain_min_feedback"), retrain_min_hours: +val("l_retrain_min_hours")}), "Zapisano"); };
 
 // ustawienia
-const SEC = {attachments:"Załączniki", trust:"Zaufani nadawcy", blocklist:"Lista CERT", feedback:"Waga oznaczeń", retrain_gate:"Kontrola jakości douczania"};
+const SEC = {attachments:"Załączniki", trust:"Zaufani nadawcy", blocklist:"Lista CERT", feedback:"Waga oznaczeń", retrain_gate:"Kontrola jakości uczenia"};
+const SEC_ADV = ["feedback", "retrain_gate"], SEC_INLINE = ["blocklist"], KEY_ADV = ["trust.authserv_ids", "trust.observe_factor"];
+const LBL = {
+  "attachments.high_weight":["Siła reguły: niebezpieczne załączniki","0–1; 0,8 = taki mail prawie na pewno trafi do spamu"],
+  "attachments.medium_weight":["Siła reguły: ryzykowne załączniki","0–1; im więcej, tym ostrzej"],
+  "attachments.high_ext":["Niebezpieczne typy plików","programy, skrypty, strony HTML…; rozdziel przecinkami"],
+  "attachments.medium_ext":["Ryzykowne typy plików","archiwa, dokumenty z makrami; rozdziel przecinkami"],
+  "attachments.image_only_weight":["Siła reguły: sam obrazek bez treści","0–1; możliwy kod QR; 0 = wyłączona; nie dotyczy zaufanych nadawców"],
+  "attachments.image_only_max_chars":["Limit tekstu dla reguły obrazka","do ilu znaków treści mail liczy się jako „sam obrazek”"],
+  "blocklist.enabled":["Sprawdzaj Listę ostrzeżeń CERT","link do strony z listy podnosi ocenę maila"],
+  "blocklist.weight":["Siła reguły Listy CERT","0–1; im więcej, tym ostrzej"],
+  "trust.enabled":["Ufaj znanym nadawcom","nadawcy, od których często dostajesz maile, są oceniani łagodniej"],
+  "trust.weight":["Jak mocno ufać znanym nadawcom","0–1; 0,7 = ocena spada do 30%"],
+  "trust.min_address_count":["Zaufany adres po … mailach","ile maili od tego samego adresu"],
+  "trust.min_domain_count":["Zaufana firma po … mailach","ile maili z tej samej domeny firmowej"],
+  "trust.min_days":["Minimalny czas znajomości (dni)","ile dni musi minąć od pierwszego maila nadawcy; 0 = bez warunku"],
+  "trust.check_link_domains":["Sprawdzaj nowe domeny linków","nie ufaj, gdy znany nadawca nagle wysyła link do nowej strony"],
+  "trust.relay_patterns":["Usługi, którym nie ufamy","np. udostępnianie plików – może z nich pisać każdy"],
+  "trust.authserv_ids":["Zaufane serwery uwierzytelniania","np. mx.google.com; puste = tylko najwyższy nagłówek"],
+  "trust.observe_factor":["Próg budowania historii (ułamek progu ostrzeżenia)","0–1; tylko maile z niższą oceną budują zaufanie do nadawcy"],
+  "feedback.repeat":["Waga Twoich oznaczeń","ile razy oznaczony mail liczy się podczas uczenia"],
+  "feedback.client_repeat":["Waga oznaczeń przy douczaniu","to samo dla modelu douczanego na Twojej poczcie"],
+  "retrain_gate.ham_spam_max_increase":["Dopuszczalny wzrost fałszywych alarmów","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
+  "retrain_gate.phish_spam_max_decrease":["Dopuszczalny spadek wykrywania","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
+  "retrain_gate.cert_ok_max_increase":["Dopuszczalny wzrost przeoczeń CERT","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
+};
+function secSkeleton(sec) { return `<details class="card" id="sd_${sec}"><summary><b>${SEC[sec]}</b></summary><div data-form id="sf_${sec}"></div>
+  <div class="row"><button class="btn" data-act="saveSec" data-sec="${sec}">Zapisz</button><button class="btn secondary" data-act="resetSec" data-sec="${sec}">Przywróć domyślne</button></div></details>`; }
 function renderSettings() {
-  document.getElementById("ruleForms").innerHTML = Object.keys(SEC).map(sec => { const d = S.settings_defaults[sec], c = S.settings[sec];
-    return `<details class="card"><summary><b>${SEC[sec]}</b></summary>${Object.keys(d).map(k => { const t = typeof d[k]==="boolean"?"checkbox":Array.isArray(d[k])?"textarea":"number";
-      return field(`s_${sec}_${k}`, k.replaceAll("_"," "), S.settings_help[sec+"."+k], Array.isArray(c[k]) ? c[k].join(", ") : c[k], t, 'step="any" min="0"'); }).join("")}
-      <div class="row"><button class="btn" onclick="saveSec('${sec}')">Zapisz</button></div></details>`; }).join("");
-  if (document.activeElement?.id !== "source") document.getElementById("source").value = S.app_settings.model_source;
+  const D = S.settings_defaults || {};
+  if (!$("ruleMain").dataset.built) {
+    $("ruleMain").innerHTML = Object.keys(SEC).filter(s => D[s] && !SEC_ADV.includes(s) && !SEC_INLINE.includes(s)).map(secSkeleton).join("");
+    $("ruleAdv").innerHTML = SEC_ADV.filter(s => D[s]).map(secSkeleton).join("");
+    $("ruleMain").dataset.built = "1";
+  }
+  for (const sec of Object.keys(SEC)) { const d = D[sec], c = S.settings?.[sec]; if (!d || !c) continue;
+    const ord = Object.keys(LBL), at = k => { const i = ord.indexOf(sec+"."+k); return i < 0 ? 999 : i; }; // kolejność jak w słowniku
+    const f = k => { const t = typeof d[k]==="boolean"?"checkbox":Array.isArray(d[k])?"textarea":"number", [l, h] = LBL[sec+"."+k] || [k, S.settings_help?.[sec+"."+k] || ""];
+      return field(`s_${sec}_${k}`, l, esc(h), Array.isArray(c[k]) ? c[k].join(", ") : c[k], t, 'step="any" min="0"'); };
+    const keys = Object.keys(d).sort((x, y) => at(x) - at(y)), adv = keys.filter(k => KEY_ADV.includes(sec+"."+k));
+    put(`sf_${sec}`, keys.filter(k => !adv.includes(k)).map(f).join("") +
+      (adv.length ? `<details id="sx_${sec}"><summary class="small">Zaawansowane</summary>${adv.map(f).join("")}</details>` : ""), JSON.stringify(c)); }
+  if (!$("srcForm").dataset.dirty) $("source").value = S.app_settings?.model_source || "";
   const sy = S.system || {}, ex = sy.extras || {};
-  document.getElementById("autostart").checked = !!sy.autostart;
-  document.getElementById("trayInfo").textContent = sy.tray ? "Zamknięcie okna chowa aplikację do zasobnika (obok zegara) – ochrona działa dalej. Program kończysz z menu ikony: „Zakończ”."
+  $("autostart").checked = !!sy.autostart;
+  $("trayInfo").textContent = sy.tray ? "Zamknięcie okna chowa program do zasobnika (obok zegara) – ochrona działa dalej. Program kończysz z menu ikony: „Zakończ”."
     : "Ikona w zasobniku jest niedostępna w tym trybie uruchomienia.";
-  document.getElementById("extrasInfo").innerHTML = ex.available
-    ? `<div class="info">✔ PyTorch dostępny${ex.dir ? ` (z ${esc(ex.dir)})` : ""} – możesz używać modelu pełnego.</div>`
-    : `<div class="note">PyTorch niedostępny: ${esc(ex.error || "nie znaleziono")}. Model pełny wymaga środowiska Pythona ${esc(ex.python)} z pakietami torch i sentence-transformers.</div>`;
-  if (document.activeElement?.id !== "extrasPath") document.getElementById("extrasPath").value = sy.extras_path || "";
-  document.getElementById("homeInfo").textContent = "Dane aplikacji: " + S.home;
+  $("extrasCard").style.display = ex.configured || ex.dev || sy.extras_path || showExtras ? "" : "none";
+  put("extrasInfo", ex.available
+    ? `<div class="info">✔ PyTorch dostępny – możesz używać modelu pełnego.</div>${ex.dir ? `<div class="small muted">${esc(ex.dir)}</div>` : ""}`
+    : `<div class="note">PyTorch nie jest dostępny. Model pełny wymaga środowiska Pythona ${esc(ex.python)} z pakietami torch i sentence-transformers.</div>${ex.error ? `<details><summary class="small">Szczegóły</summary><pre>${esc(ex.error)}</pre></details>` : ""}`,
+    JSON.stringify(ex));
+  if (!$("extrasForm").dataset.dirty) $("extrasPath").value = sy.extras_path || "";
+  // O programie i Lista CERT
+  const app = S.app || {}, bl = S.blocklist;
+  const blTxt = bl ? `Lista CERT: ${Number(bl.domains || 0).toLocaleString("pl-PL")} domen, ${bl.updated ? `zaktualizowana ${time_(bl.updated)}` : "jeszcze nie pobrana"}.` : "";
+  put("blInfo", bl ? `<p class="small">${blTxt}</p>${bl.stale ? `<div class="note">Lista jest nieaktualna – kliknij „Aktualizuj teraz”.</div>` : ""}` : "", JSON.stringify(bl));
+  put("about", `<div class="small">Wersja: <b>${esc(app.version || "—")}</b></div>
+    <div class="small">Folder z danymi: <code>${esc(app.home || S.home || "—")}</code></div>
+    ${bl ? `<div class="small">${blTxt}</div>${bl.stale ? `<div class="note">Lista CERT jest nieaktualna.</div>` : ""}` : ""}
+    <div class="info">🔒 Twoje maile nie opuszczają komputera, chyba że wybierzesz model AI.</div>`, JSON.stringify([app, bl, S.home]));
 }
 function saveSec(sec) { const d = S.settings_defaults[sec], out = {};
-  for (const k of Object.keys(d)) { const el = document.getElementById(`s_${sec}_${k}`);
-    out[k] = typeof d[k]==="boolean" ? el.checked : Array.isArray(d[k]) ? el.value.split(/[\s,;]+/).filter(Boolean) : Number(el.value); }
-  act(() => api("/api/settings", "POST", {...S.settings, [sec]: out}), "Zapisano"); }
-const saveSource = () => act(() => api("/api/source", "POST", {source: val("source")}), "Źródło zapisane");
-const setAutostart = on => act(() => api("/api/autostart", "POST", {enabled: on}), on ? "Aplikacja uruchomi się z Windowsem" : "Autostart wyłączony");
-const saveExtras = () => act(() => api("/api/extras", "POST", {path: val("extrasPath")}), "Komponenty dodatkowe działają – model pełny dostępny");
+  for (const k of Object.keys(d)) { const el = $(`s_${sec}_${k}`);
+    out[k] = typeof d[k]==="boolean" ? el.checked : Array.isArray(d[k]) ? el.value.split(/[\s,;]+/).filter(Boolean) : Number(String(el.value).replace(",", ".")); }
+  clean(`sf_${sec}`); act(() => api("/api/settings", "POST", {...S.settings, [sec]: out}), "Zapisano"); }
+async function resetSec(sec) {
+  if (!await ask({title:`Przywrócić domyślne: ${SEC[sec]}?`, text:"Twoje zmiany w tej sekcji zostaną zastąpione ustawieniami fabrycznymi.", ok:"Przywróć"})) return;
+  clean(`sf_${sec}`); act(() => api("/api/settings", "POST", {...S.settings, [sec]: S.settings_defaults[sec]}), "Przywrócono domyślne"); }
+const saveSource = () => { clean("srcForm"); return act(() => api("/api/source", "POST", {source: val("source")}), "Źródło zapisane"); };
+$("autostart").addEventListener("change", e => act(() => api("/api/autostart", "POST", {enabled: e.target.checked}), e.target.checked ? "Program uruchomi się z Windowsem" : "Autostart wyłączony"));
+const saveExtras = () => { clean("extrasForm"); return act(() => api("/api/extras", "POST", {path: val("extrasPath")}), "Komponenty dodatkowe działają – model pełny dostępny"); };
+$("decQ").addEventListener("input", renderDecisions); $("decF").addEventListener("change", renderDecisions);
 
 // kreator
 function renderWizard() {
-  for (let i = 1; i <= 3; i++) document.getElementById("st"+i).className = i < wizStep ? "done" : i === wizStep ? "on" : "";
-  const b = document.getElementById("wizBody");
+  for (let i = 1; i <= 3; i++) $("st"+i).className = i < wizStep ? "done" : i === wizStep ? "on" : "";
+  const b = $("wizBody"); b._step = wizStep;
   if (wizStep === 1) {
-    const ready = S.engine.ok;
-    b.innerHTML = `<p>Wybierz, co ma oceniać Twoje maile.</p>
-      <div class="grid"><div class="choice ${choice==="ml"?"sel":""}" onclick="wizPick('ml')"><h3><span class="chip">${ico("cpu")}</span>Mój model ML</h3><div class="muted small">Pobierasz wytrenowany model. Działa lokalnie, nic nie wysyła, uczy się na Twoich oznaczeniach.</div></div>
-      <div class="choice ${choice==="ai"?"sel":""}" onclick="wizPick('ai')"><h3><span class="chip">${ico("spark")}</span>Model AI</h3><div class="muted small">Claude, Gemini, ChatGPT (klucz API) albo lokalna Ollama.</div></div></div>
-      <div id="wizPanel" class="card" style="margin-top:16px;${choice?"":"display:none"}"></div>
-      ${S.engine.loading ? `<div class="info">Wczytywanie silnika…</div>` : ready ? `<div class="info">✔ Silnik gotowy: ${esc(S.engine.label)}</div>` : ""}
-      <div class="row"><button class="btn" onclick="wizStep=2;renderWizard()" ${ready?"":"disabled"}>Dalej →</button></div>`;
-    if (choice) { const p = document.getElementById("wizPanel"); if (choice === "ml") p.innerHTML = mlPanel(); else { p.id = "wizAI"; aiPanelRender(p, false); } }
+    if (!choice) choice = "ml"; // zalecana opcja zaznaczona od razu
+    b.innerHTML = `<p>Wybierz, jak program ma sprawdzać Twoje maile.</p>
+      <div class="grid" role="radiogroup" aria-label="Sposób sprawdzania">
+      <div class="choice" role="radio" tabindex="0" aria-checked="false" data-act="pick" data-c="ml"><h3><span class="chip">${ico("cpu")}</span>Mój model ML <span class="tag rec">Zalecane</span></h3>
+        <div class="muted small">Działa offline, bezpłatnie – maile nie opuszczają komputera. Uczy się na Twoich oznaczeniach.</div></div>
+      <div class="choice" role="radio" tabindex="0" aria-checked="false" data-act="pick" data-c="ai"><h3><span class="chip">${ico("spark")}</span>Model AI <span class="tag adv">Dla zaawansowanych</span></h3>
+        <div class="muted small">Claude, Gemini, ChatGPT albo lokalna Ollama. Wymaga płatnego klucza (poza Ollamą).</div></div></div>
+      <div id="wizPanel" class="card" style="margin-top:16px;display:none"></div><div id="wizAI" class="card" style="margin-top:16px;display:none" data-form></div>
+      <div id="wizReady"></div>
+      <div class="row"><button class="btn" id="wizNext1" data-act="wizNext">Dalej →</button><span class="why" id="wizWhy"></span></div>`;
+    if (choice) wizPick(choice); else wizTick();
   } else if (wizStep === 2) {
-    b.innerHTML = (S.config.accounts.length ? `<div class="info">✔ Konto dodane: ${S.config.accounts.map(a=>esc(a.user)).join(", ")}</div>` : "") + accForm(DEFAULT_ACC, 0, true) +
-      `<div class="row"><button class="btn secondary" onclick="wizStep=1;renderWizard()">← Wstecz</button>
-        <button class="btn" onclick="wizStep=3;renderWizard()" ${S.config.accounts.length?"":"disabled"}>Dalej →</button></div>`;
-    hookHints(0);
+    const accs = S.config.accounts;
+    b.innerHTML = (accs.length ? `<div class="info">✔ Konto dodane: ${accs.map(a=>esc(a.user)).join(", ")}</div>` : "") + accForm(DEFAULT_ACC, "w", true) +
+      `<div class="row"><button class="btn secondary" data-act="wizBack">← Wstecz</button>
+        <button class="btn" id="wizNext2" data-act="wizNext" ${accs.length && !wizInitFailed ? "" : "hidden"}>Dalej →</button></div>`;
+    $("aw_user")?.focus();
   } else {
-    b.innerHTML = `<div class="card"><h3>Gotowe!</h3><p>Zalecamy zacząć od <b>trybu próbnego</b>: przez pierwszy dzień aplikacja tylko pokaże, co by zrobiła.
-      Gdy decyzje wyglądają dobrze – włącz ochronę.</p>
-      <div class="row"><button class="btn" onclick="run(true).then(()=>show('dashboard'))">▶ Tryb próbny</button>
-      <button class="btn secondary" onclick="run(false).then(()=>show('dashboard'))">▶ Włącz ochronę</button></div></div>
-      <div class="row"><button class="btn secondary" onclick="wizStep=2;renderWizard()">← Wstecz</button></div>`;
+    b.innerHTML = `<div class="card"><h3>Gotowe!</h3><p>Zalecamy zacząć od <b>trybu próbnego</b>: przez pierwszy dzień program tylko pokaże, co by zrobił, niczego nie przenosząc.
+      Gdy decyzje wyglądają dobrze – włącz pełną ochronę.</p>
+      <div class="row"><button class="btn" data-act="wizStart" data-dry="1">▶ Tryb próbny</button>
+      <button class="btn secondary" data-act="wizStart" data-dry="0">▶ Włącz pełną ochronę</button></div></div>
+      <div class="row"><button class="btn secondary" data-act="wizBack">← Wstecz</button></div>`;
   }
+  renderDash();
 }
-function wizPick(c) { choice = c; renderWizard(); }
+function wizTick() {
+  if ($("wizBody")._step !== wizStep) return renderWizard();
+  if (wizStep !== 1) return;
+  if (choice === "ml") put("wizPanel", mlPanel(), mlSig());
+  const e = S.engine, ready = e.ok && !e.loading;
+  put("wizReady", e.loading ? `<div class="info">Wczytywanie…</div>` : ready ? `<div class="info">✔ Gotowe: ${esc(engineName())}</div>` : "", `${e.loading}|${ready}|${engineName()}`);
+  const n = $("wizNext1"); if (n) n.disabled = !ready;
+  const w = $("wizWhy"); if (w) w.textContent = ready ? "" : S.job?.status === "running" ? "Poczekaj, aż pobieranie się skończy." : e.loading ? "Trwa wczytywanie…" : "Najpierw wybierz i pobierz model (albo skonfiguruj AI).";
+}
+function wizPick(c) {
+  choice = c;
+  document.querySelectorAll("#wizBody .choice").forEach(x => { const on = x.dataset.c === c; x.classList.toggle("sel", on); x.setAttribute("aria-checked", on); });
+  const p = $("wizPanel"), a = $("wizAI");
+  p.style.display = c === "ml" ? "block" : "none"; a.style.display = c === "ai" ? "block" : "none";
+  if (c === "ml") { clean(p); put(p, mlPanel(), mlSig()); } else if (!a.innerHTML) aiPanelRender(a, false);
+  wizTick();
+}
 
 nav(); fillIcons();
 if (NAV.some(([id]) => "#" + id === location.hash)) show(location.hash.slice(1));

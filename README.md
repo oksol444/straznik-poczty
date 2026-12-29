@@ -73,8 +73,6 @@ mail (.eml) → przygotowanie (to samo czyszczenie co w treningu)
 - **Kampanie** ([src/campaigns.py](src/campaigns.py)): maile łączy jedna mocna cecha (ten sam adres linku, nadawca, załącznik lub prawie ta sama treść) albo dwie słabsze (domena linku, domena nadawcy, podobna treść, marka). Na 378 mailach PhishPLENS uznanych przez model za spam powstały 52 kampanie obejmujące 133 maile. Skład przejrzałem ręcznie, ale nie ma zbioru z prawidłowymi odpowiedziami, więc skuteczności nie zmierzyłem.
 - **Ograniczenie:** krótki identyfikator ofiary w ścieżce linku lub w subdomenie może zostać. Przejrzyj wynik przed udostępnieniem.
 
-Przykładowy raport: [phishing na klientów czterech polskich banków, marzec 2022](docs/raporty/2022-03-potwierdzenie-numeru-telefonu.md).
-
 ## Bezpieczeństwo i prywatność
 
 - Zanim mail trafi do zewnętrznego modelu językowego, aplikacja ukrywa telefony, numery kont, PESEL i adresy e-mail inne niż adres nadawcy. Usuwa też parametry z linków.

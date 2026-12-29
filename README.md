@@ -56,6 +56,25 @@ mail (.eml) → przygotowanie (to samo czyszczenie co w treningu)
 - **Reguły:** pliki wykonywalne, skrypty, HTML, podwójne rozszerzenia i archiwa podnoszą wynik niezależnie od modelu.
 - **Uczenie na skrzynce użytkownika:** przeciągnięcie maila do folderu „Phishing - zgłoś” lub wyjęcie go ze spamu zapisuje oznaczenie. Po 15 oznaczeniach aplikacja doucza model, a nowa wersja zostaje tylko wtedy, gdy na teście nie wypada gorzej od poprzedniej.
 
+## Eksport wskaźników (CTI)
+
+[src/stix_export.py](src/stix_export.py) zamienia phishing w paczkę **STIX 2.1**, standardowy format wymiany danych o zagrożeniach (m.in. MISP, OpenCTI).
+
+```
+.venv\Scripts\pip install -r requirements-cti.txt
+.venv\Scripts\python src\stix_export.py mail.eml                # decyduje model, eksport tylko dla decyzji „spam”
+.venv\Scripts\python src\stix_export.py --confirmed folder      # phishing potwierdzony przez człowieka
+.venv\Scripts\python src\stix_export.py --campaigns folder      # dodatkowo połącz maile w kampanie i zapisz szkic raportu (.md)
+```
+
+- **Pewność i powody:** domena z Listy ostrzeżeń CERT Polska 90, domena udająca markę 70, sam link w phishingu 50. Wartości ustaliłem ręcznie. Poniżej 50 powstaje tylko obserwacja, bo domena może należeć do przejętej, niewinnej firmy.
+- **Mniej fałszywych blokad:** oficjalne domeny marek są pomijane, a we wspólnych usługach (np. Google Docs) wskaźnikiem jest konkretny adres, nie domena.
+- **Prywatność:** eksport nie zawiera odbiorcy, tematu, treści ani nazw załączników. Z linków znikają parametry, adresy e-mail, domena odbiorcy i długie tokeny. Paczka ma domyślnie oznaczenie TLP:AMBER.
+- **Kampanie** ([src/campaigns.py](src/campaigns.py)): maile łączy jedna mocna cecha (ten sam adres linku, nadawca, załącznik lub prawie ta sama treść) albo dwie słabsze (domena linku, domena nadawcy, podobna treść, marka). Na 378 mailach PhishPLENS uznanych przez model za spam powstały 52 kampanie obejmujące 133 maile. Skład przejrzałem ręcznie, ale nie ma zbioru z prawidłowymi odpowiedziami, więc skuteczności nie zmierzyłem.
+- **Ograniczenie:** krótki identyfikator ofiary w ścieżce linku lub w subdomenie może zostać. Przejrzyj wynik przed udostępnieniem.
+
+Przykładowy raport: [phishing na klientów czterech polskich banków, marzec 2022](docs/raporty/2022-03-potwierdzenie-numeru-telefonu.md).
+
 ## Bezpieczeństwo i prywatność
 
 - Zanim mail trafi do zewnętrznego modelu językowego, aplikacja ukrywa telefony, numery kont, PESEL i adresy e-mail inne niż adres nadawcy. Usuwa też parametry z linków.

@@ -1,4 +1,4 @@
 # Testy i budowanie instalatora
--r requirements-app.txt
+-r requirements-cti.txt
 pytest==9.2.0
 pyinstaller==6.22.3

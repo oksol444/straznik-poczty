@@ -1,8 +1,4 @@
-"""PyTorch dla pełnego modelu w zainstalowanej aplikacji, wczytywany z zewnętrznego środowiska Pythona.
-
-Wymaga tej samej wersji Pythona co aplikacja. Kolejność szukania: ustawienie aplikacji,
-PHISHING_EXTRAS, build_info.json.
-"""
+# PyTorch z zewnętrznego środowiska Pythona (ta sama wersja) dla pełnego modelu.
 
 import importlib.util
 import json
@@ -18,7 +14,7 @@ _active = {"dir": None, "error": ""}
 
 
 def _venv_version(site_dir: Path):
-    """Wersja Pythona środowiska (z pyvenv.cfg albo ze ścieżki)."""
+    # Wersja Pythona środowiska (z pyvenv.cfg albo ze ścieżki).
     for cfg in (site_dir.parent.parent / "pyvenv.cfg", site_dir.parent / "pyvenv.cfg"):
         if cfg.exists():
             m = re.search(r"^version(?:_info)?\s*=\s*(\d+)\.(\d+)", cfg.read_text(encoding="utf-8", errors="replace"), re.M)
@@ -29,7 +25,7 @@ def _venv_version(site_dir: Path):
 
 
 class _SubmoduleFallback:
-    """Dociąga z zewnątrz podmoduły, których brakuje w spakowanych pakietach (np. tqdm.auto)."""
+    # Dociąga z zewnątrz podmoduły, których brakuje w spakowanych pakietach (np.
 
     def __init__(self, site_dir: Path):
         self.site = site_dir
@@ -68,7 +64,7 @@ def candidates() -> list:
 
 
 def check(site_dir: Path) -> str:
-    """Pusty napis, gdy folder się nadaje, inaczej opis problemu."""
+    # Pusty napis, gdy folder się nadaje, inaczej opis problemu.
     site_dir = Path(site_dir)
     if not site_dir.is_dir():
         return f"folder nie istnieje: {site_dir}"
@@ -83,7 +79,7 @@ def check(site_dir: Path) -> str:
 
 
 def activate() -> dict:
-    """Włącza pierwszy pasujący folder."""
+    # Włącza pierwszy pasujący folder.
     if all(importlib.util.find_spec(m) for m in REQUIRED):
         return status()
     errors = []
@@ -111,7 +107,7 @@ def activate() -> dict:
 
 
 def probe() -> str:
-    """Próbny import torch i sentence_transformers. Zwraca opis błędu albo pusty napis."""
+    # Próbny import torch i sentence_transformers.
     import traceback
     try:
         import torch  # noqa: F401
@@ -126,8 +122,17 @@ def probe() -> str:
 
 def status() -> dict:
     if _active.get("failed"):
-        return {"available": False, "dir": None, "error": _active["error"],
+        return {"available": False, "dir": None, "error": _active["error"], "configured": True, "dev": dev_build(),
                 "python": f"{sys.version_info[0]}.{sys.version_info[1]}"}
     available = all(importlib.util.find_spec(m) for m in REQUIRED)
-    return {"available": available, "dir": _active["dir"], "error": "" if available else _active["error"],
+    found = bool(candidates())
+    # bez wskazanego środowiska (zwykła instalacja klienta) nie ma czego zgłaszać
+    return {"available": available, "dir": _active["dir"],
+            "error": "" if available or not found else _active["error"],
+            "configured": available or found, "dev": dev_build(),
             "python": f"{sys.version_info[0]}.{sys.version_info[1]}"}
+
+
+def dev_build() -> bool:
+    # build_info.json trafia tylko do wersji deweloperskiej (python installer/build.py --dev)
+    return getattr(sys, "frozen", False) and (paths.PROJECT / "build_info.json").exists()

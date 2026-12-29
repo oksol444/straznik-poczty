@@ -1,11 +1,5 @@
-"""Łączy i czyści zbiory do data/processed/dataset_clean.csv (phishing vs bezpieczne).
-
-Usuwa to, po czym model rozpoznawałby źródło danych zamiast phishingu: klasę spam, inne języki,
-duplikaty, stopki list, znaczniki w temacie, lata i godziny, pseudonimy z korpusów oraz dane
-właściciela skrzynki (zamieniane na <NAME>, <ORG>, <ORG_DOMAIN>, <FREEMAIL>, <YEAR>, <TIME>).
-
-Użycie:  python -I src/clean_dataset.py
-"""
+# Łączy i czyści zbiory do data/processed/dataset_clean.csv.
+# Usuwa to, po czym model rozpoznawałby źródło danych zamiast phishingu.
 
 import argparse
 import csv
@@ -55,7 +49,7 @@ csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 ADDR_IN_HEADER_RE = re.compile(r"<\s*([^<>\s]+@[^<>\s]+)\s*>|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
 
-# Domeny organizacji odbiorcy w korpusach (po HTML bywają sklejone ze słowem, stąd brak granicy po domenie).
+# Domeny organizacji odbiorcy w korpusach (po HTML bywają sklejone ze słowem).
 ORG_DOMAINS = ["ano.edu.pl", "monkey.org"]
 ORG_DOMAIN_RE = re.compile(
     r"(?:[A-Za-z0-9-]+\.)*(?:" + "|".join(map(re.escape, ORG_DOMAINS)) + r")", re.IGNORECASE)
@@ -107,7 +101,7 @@ FREEMAIL_DOMAINS = {
 
 
 def collect_pseudonyms(rows) -> set:
-    """Pseudonimy PhishPLENS z adresów kończących się na 'ano'."""
+    # Pseudonimy PhishPLENS z adresów kończących się na 'ano'.
     names = set()
     for r in rows:
         text = " ".join(r[k] for k in ("from", "reply_to", "to", "body"))
@@ -119,7 +113,7 @@ def collect_pseudonyms(rows) -> set:
 
 
 def load_private_config() -> dict:
-    """Dane właściciela skrzynki z data/private/anonymize.json."""
+    # Dane właściciela skrzynki z data/private/anonymize.json.
     if not PRIVATE_CONFIG.exists():
         return {"addresses": [], "names": [], "org_domains": [], "org_names": []}
     import json
@@ -205,7 +199,7 @@ def split_address(header: str) -> str:
 
 
 def display_name(header: str) -> str:
-    """'PKO Bank Polski <powiadomienia@kalmat.ba>' -> 'PKO Bank Polski'; sam adres -> ''."""
+    # 'PKO Bank Polski <powiadomienia@kalmat.ba>' -> 'PKO Bank Polski'; sam adres -> ''.
     header = header or ""
     if "<" not in header:
         return ""
@@ -224,7 +218,7 @@ def dedup_key(r):
 
 
 def clean_row(r: dict, anonymize, source: str, min_body_chars: int = MIN_BODY_CHARS):
-    """Czyści jeden mail - tak samo przy treningu i w aplikacji. None, gdy treść jest za krótka."""
+    # Czyści jeden mail - tak samo przy treningu i w aplikacji.
     body = normalize_dates(anonymize(strip_footers(r["body"]), source)).strip()
     if len(body) < min_body_chars:
         return None
@@ -253,7 +247,7 @@ def clean_row(r: dict, anonymize, source: str, min_body_chars: int = MIN_BODY_CH
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Łączy i czyści zbiory do data/processed/dataset_clean.csv (phishing vs bezpieczne).", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", type=Path, nargs="+", default=DEFAULT_INPUTS)
     ap.add_argument("--output", type=Path, default=DEFAULT_OUTPUT)
     args = ap.parse_args()

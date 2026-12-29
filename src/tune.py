@@ -1,11 +1,5 @@
-"""Strojenie parametrów i progów. Wynik: models/best_params.json i reports/tuning_*.
-
-Ocena: walidacja krzyżowa, fałszywe alarmy na nieznanej skrzynce i polski PhishPLENS.
-Progi: spam = precyzja >= 99%, ostrzeżenie = precyzja >= 95% (na wyniku z regułami).
-
-Użycie:
-    .venv/Scripts/python src/tune.py [--quick | --threshold-only]
-"""
+# Strojenie parametrów i progów -> models/best_params.json.
+# Progi: precyzja 99%/95% albo (--threshold-method fpr) maks. odsetek bezpiecznych oznaczonych.
 
 import argparse
 import itertools
@@ -42,8 +36,7 @@ GRID = {
 
 
 def cv_threshold(y, scores, target_precision: float = TARGET_PRECISION):
-    """Najniższy próg z precyzją >= target_precision.
-    Zwraca (próg, precyzja, wykrywalność, % bezpiecznych oznaczonych)."""
+    # Najniższy próg z precyzją >= target_precision.
     prec, rec, thr = precision_recall_curve(y, scores)
     ok = np.where(prec[:-1] >= target_precision)[0]
     if not len(ok):
@@ -53,12 +46,63 @@ def cv_threshold(y, scores, target_precision: float = TARGET_PRECISION):
     return t, float(prec[i]), float(rec[i]), float((scores[y == 0] >= t).mean())
 
 
-def cross_val_scores(params: dict, main: pd.DataFrame, synth: pd.DataFrame) -> np.ndarray:
-    """Wyniki out-of-fold."""
-    oof = np.zeros(len(main))
-    for tr_idx, te_idx in StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED).split(main, strat_key(main).values):
+# progi wg odsetka fałszywych alarmów na bezpiecznych (realna skrzynka ma ~1% phishingu)
+MAX_HAM_FPR_SPAM = 0.002
+MAX_HAM_FPR_WARNING = 0.03
+
+
+def fpr_threshold(y, scores, max_fpr: float, weights=None):
+    # Najniższy próg, przy którym (ważony) odsetek bezpiecznych z wynikiem >= próg <= max_fpr.
+    y, scores = np.asarray(y), np.asarray(scores, dtype=float)
+    w = np.ones(len(y)) if weights is None else np.asarray(weights, dtype=float)
+    ham, wh = scores[y == 0], w[y == 0]
+    order = np.argsort(-ham)
+    cum = np.cumsum(wh[order]) / wh.sum()
+    # ile najwyżej ocenionych bezpiecznych może być powyżej progu
+    k = int(np.searchsorted(cum, max_fpr + 1e-12, side="right"))
+    t = 0.0 if k >= len(ham) else float(np.nextafter(ham[order][k], 1.0))
+    t = min(max(t, 1e-4), 0.9999)
+    flagged = scores >= t
+    wp = w[y == 1]
+    prec = float((w * flagged * (y == 1)).sum() / max((w * flagged).sum(), 1e-12))
+    rec = float((wp * flagged[y == 1]).sum() / max(wp.sum(), 1e-12))
+    return t, prec, rec, float((wh * (ham >= t)).sum() / wh.sum())
+
+
+def choose_thresholds(y, scores, method: str = "fpr", weights=None,
+                      spam_fpr: float = MAX_HAM_FPR_SPAM, warning_fpr: float = MAX_HAM_FPR_WARNING) -> dict:
+    # Dwa progi + opis, jak je wybrano (zapisywany w pliku modelu).
+    if method == "fpr":
+        spam = fpr_threshold(y, scores, spam_fpr, weights)
+        warn = fpr_threshold(y, scores, warning_fpr, weights)
+        targets = {"spam": {"max_ham_fpr": spam_fpr}, "warning": {"max_ham_fpr": warning_fpr}}
+    else:
+        spam = cv_threshold(y, scores, TARGET_PRECISION)
+        warn = cv_threshold(y, scores, TARGET_PRECISION_WARNING)
+        targets = {"spam": {"target_precision": TARGET_PRECISION},
+                   "warning": {"target_precision": TARGET_PRECISION_WARNING}}
+    s = min(spam[0], 0.99)
+    w = min(warn[0], s)
+    info = {"method": method, "n": int(len(y)), "ham": int((np.asarray(y) == 0).sum()),
+            "weighted": weights is not None}
+    for k, v in (("spam", spam), ("warning", warn)):
+        info[k] = {**targets[k], "value": round(v[0], 4), "cv_precision": v[1], "cv_recall": v[2], "cv_ham_flagged": v[3]}
+    return {"thresholds": {"spam": round(s, 4), "warning": round(w, 4)}, "info": info}
+
+
+def cross_val_scores(params: dict, main: pd.DataFrame, synth: pd.DataFrame, weights=None, jobs: int = 1) -> np.ndarray:
+    # weights - wagi próbek main (np. słabe etykiety z historii skrzynki)
+    w = np.ones(len(main)) if weights is None else np.asarray(weights, dtype=float)
+    folds = list(StratifiedKFold(N_FOLDS, shuffle=True, random_state=SEED).split(main, strat_key(main).values))
+
+    def one(tr_idx, te_idx):
         tr = pd.concat([main.iloc[tr_idx], synth])
-        oof[te_idx] = build_model(params).fit(tr, tr.y).predict_proba(main.iloc[te_idx])[:, 1]
+        sw = np.concatenate([w[tr_idx], np.ones(len(synth))])
+        return te_idx, build_model(params).fit(tr, tr.y, clf__sample_weight=sw).predict_proba(main.iloc[te_idx])[:, 1]
+
+    oof = np.zeros(len(main))
+    for te_idx, p in Parallel(n_jobs=jobs)(delayed(one)(a, b) for a, b in folds):
+        oof[te_idx] = p
     return oof
 
 
@@ -71,7 +115,6 @@ def split_sources(df: pd.DataFrame, params: dict):
 
 
 def evaluate(params: dict, df: pd.DataFrame) -> dict:
-    """Ocena jednej kombinacji parametrów."""
     t0 = time.time()
     trainable, synth, main = split_sources(df, params)
 
@@ -119,7 +162,6 @@ def evaluate(params: dict, df: pd.DataFrame) -> dict:
 
 
 def threshold_record(spam: tuple, warning: tuple) -> dict:
-    """Słownik progów spam i warning."""
     def one(vals, target, action):
         thr, prec, rec, fp = vals
         return {"value": round(thr, 4), "target_precision": target, "cv_precision": prec, "cv_recall": rec,
@@ -132,8 +174,8 @@ def threshold_record(spam: tuple, warning: tuple) -> dict:
     }
 
 
-def threshold_only() -> int:
-    """Tylko progi dla obecnych parametrów."""
+def threshold_only(method: str = "precision", spam_fpr: float = MAX_HAM_FPR_SPAM,
+                   warning_fpr: float = MAX_HAM_FPR_WARNING) -> int:
     from train_baseline import load_params
     params = load_params()
     df = load(DEFAULT_DATA, params["max_body_chars"])
@@ -141,15 +183,29 @@ def threshold_only() -> int:
     print(f"Walidacja krzyżowa ({N_FOLDS} podziały) dla parametrów: {params}")
     oof = cross_val_scores(params, main, synth)
     final = np.array(final_scores(oof, main))
+    if method == "fpr":
+        ch = choose_thresholds(main.y.values, final, "fpr", spam_fpr=spam_fpr, warning_fpr=warning_fpr)
+        rec = {k: {**v, "action": a} for (k, v), a in zip(((k, ch["info"][k]) for k in ("spam", "warning")),
+                                                          ("przenieś do spamu", "zostaw w skrzynce z ostrzeżeniem w temacie"))}
+        for k in ("spam", "warning"):
+            rec[k]["value"] = ch["thresholds"][k]
+            print(f"Próg „{k}” (≤{100 * rec[k]['max_ham_fpr']:.1f}% bezpiecznych): {rec[k]['value']:.3f}  "
+                  f"(wykrywalność {rec[k]['cv_recall']:.3f}, bezpieczne oznaczone {100 * rec[k]['cv_ham_flagged']:.2f}%)")
+        return _save_thresholds(params, {**rec, "method": "fpr",
+                                         "note": "Progi wg odsetka fałszywych alarmów z walidacji krzyżowej."})
     spam = cv_threshold(main.y.values, final, TARGET_PRECISION)
     warning = cv_threshold(main.y.values, final, TARGET_PRECISION_WARNING)
     for name, (thr, prec, rec, fp), target in [("spam", spam, TARGET_PRECISION),
                                                ("ostrzeżenie", warning, TARGET_PRECISION_WARNING)]:
         print(f"Próg „{name}” (precyzja ≥{target:.0%}): {thr:.3f}  "
               f"(precyzja {prec:.3f}, wykrywalność {rec:.3f}, bezpieczne oznaczone {100 * fp:.2f}%)")
+    return _save_thresholds(params, threshold_record(spam, warning))
+
+
+def _save_thresholds(params, record) -> int:
     data = json.loads(BEST_PARAMS_FILE.read_text(encoding="utf-8")) if BEST_PARAMS_FILE.exists() else {"params": params}
     data.pop("threshold", None)  # stary format (jeden próg)
-    data["thresholds"] = threshold_record(spam, warning)
+    data["thresholds"] = record
     BEST_PARAMS_FILE.parent.mkdir(exist_ok=True)
     BEST_PARAMS_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"Zapisano progi do {BEST_PARAMS_FILE}")
@@ -157,14 +213,18 @@ def threshold_only() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Strojenie parametrów i progów.", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--quick", action="store_true", help="tylko 30 losowych kombinacji")
     ap.add_argument("--threshold-only", action="store_true",
                     help="bez siatki: tylko próg z walidacji krzyżowej dla obecnych parametrów (~1 min)")
+    ap.add_argument("--threshold-method", choices=["precision", "fpr"], default="precision",
+                    help="fpr: progi wg odsetka bezpiecznych oznaczonych (z --threshold-only)")
+    ap.add_argument("--spam-fpr", type=float, default=MAX_HAM_FPR_SPAM)
+    ap.add_argument("--warning-fpr", type=float, default=MAX_HAM_FPR_WARNING)
     ap.add_argument("--jobs", type=int, default=-2, help="liczba procesów (domyślnie: wszystkie rdzenie - 1)")
     args = ap.parse_args()
     if args.threshold_only:
-        return threshold_only()
+        return threshold_only(args.threshold_method, args.spam_fpr, args.warning_fpr)
 
     df = load(DEFAULT_DATA)
     keys = list(GRID)

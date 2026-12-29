@@ -1,15 +1,4 @@
-"""Filtr phishingu.
-
-  python -m app set-password KONTO        zapisz hasło konta
-  python -m app init KONTO [--dry-run]    przygotuj konto
-  python -m app run [--once] [--dry-run]  filtruj wszystkie konta
-  python -m app retrain KONTO             douczanie modelu klienta
-  python -m app status                    podsumowanie
-  python -m app demo                      pokaz na lokalnym folderze
-  python -m app gui                       panel w przeglądarce
-
---dry-run niczego nie przenosi, tylko zapisuje w logu, co by zrobił.
-"""
+# Filtr phishingu: wiersz poleceń.
 
 import argparse
 import getpass
@@ -110,7 +99,6 @@ def cmd_status(args):
 
 
 def cmd_demo(args):
-    """Pokaz na lokalnym folderze z mailami z CERT i SpamAssassin."""
     import json
     sys.path.insert(0, str(ROOT / "src"))
     from app.config import Account
@@ -144,6 +132,7 @@ def cmd_demo(args):
         if spam_uids:
             log.info("--- użytkownik wyjmuje jeden mail ze spamu (symulacja 'To nie spam') ---")
             mb.move("Spam", spam_uids[0], "INBOX")
+            flt.process_new()  # wyjęcie ze spamu wykrywa process_new
         if ok_uids:
             log.info("--- użytkownik przeciąga jeden mail do 'Phishing - zgłoś' ---")
             mb.move("INBOX", ok_uids[-1], acc.report_folder)
@@ -162,18 +151,22 @@ def cmd_gui(args):
 
 
 def main():
-    ap = argparse.ArgumentParser(prog="python -m app", description=__doc__,
+    ap = argparse.ArgumentParser(prog="python -m app", description="Filtr phishingu.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("set-password"); p.add_argument("account"); p.set_defaults(fn=cmd_set_password)
-    p = sub.add_parser("init"); p.add_argument("account"); p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("set-password", help="zapisz hasło konta")
+    p.add_argument("account"); p.set_defaults(fn=cmd_set_password)
+    p = sub.add_parser("init", help="przygotuj konto"); p.add_argument("account")
+    p.add_argument("--dry-run", action="store_true", help="niczego nie przenosi, tylko zapisuje w logu")
     p.set_defaults(fn=cmd_init)
-    p = sub.add_parser("run"); p.add_argument("--once", action="store_true"); p.add_argument("--dry-run", action="store_true")
+    p = sub.add_parser("run", help="filtruj wszystkie konta"); p.add_argument("--once", action="store_true")
+    p.add_argument("--dry-run", action="store_true", help="niczego nie przenosi, tylko zapisuje w logu")
     p.add_argument("--no-retrain", action="store_true", help="nie douczaj automatycznie"); p.set_defaults(fn=cmd_run)
-    p = sub.add_parser("retrain"); p.add_argument("account"); p.set_defaults(fn=cmd_retrain)
-    sub.add_parser("status").set_defaults(fn=cmd_status)
-    sub.add_parser("demo").set_defaults(fn=cmd_demo)
-    p = sub.add_parser("gui"); p.add_argument("--no-browser", action="store_true"); p.set_defaults(fn=cmd_gui)
+    p = sub.add_parser("retrain", help="douczanie modelu klienta"); p.add_argument("account"); p.set_defaults(fn=cmd_retrain)
+    sub.add_parser("status", help="podsumowanie").set_defaults(fn=cmd_status)
+    sub.add_parser("demo", help="pokaz na lokalnym folderze").set_defaults(fn=cmd_demo)
+    p = sub.add_parser("gui", help="panel w przeglądarce")
+    p.add_argument("--no-browser", action="store_true"); p.set_defaults(fn=cmd_gui)
     args = ap.parse_args()
     setup_logging()
     args.fn(args)

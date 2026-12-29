@@ -1,7 +1,4 @@
-"""Panel w przeglądarce: python -m app gui
-
-Tylko 127.0.0.1; API wymaga nagłówka X-Token, a nagłówek Host jest sprawdzany.
-"""
+# Panel w przeglądarce (python -m app gui). Tylko 127.0.0.1, API wymaga X-Token.
 
 import collections
 import ctypes
@@ -371,7 +368,7 @@ def api_settings_reset():
 
 @app.post("/api/thresholds")
 def api_thresholds():
-    """Ręczne progi trafiają do best_params.json i do plików modeli."""
+    # Ręczne progi trafiają do best_params.json i do plików modeli.
     import joblib
     from decision import validate_thresholds
     b = body()

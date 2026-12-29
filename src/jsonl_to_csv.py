@@ -1,9 +1,4 @@
-"""Maile zapisane w JSONL (cert_pl, cert_pl_2025, synth_pl) -> CSV.
-
-Linia JSONL: {"id", "label", "from", "reply_to", "subject", "body", "attachments": [...]}
-
-Użycie:  python -I src/jsonl_to_csv.py
-"""
+# Maile z JSONL (cert_pl, cert_pl_2025, synth_pl) -> CSV.
 
 import csv
 import json
@@ -39,7 +34,7 @@ def fill(text: str) -> str:
 
 
 def address_header(value: str) -> str:
-    """'Nazwa <adres>' -> zakodowany nagłówek (nazwa wyglądająca jak adres idzie w cudzysłów)."""
+    # 'Nazwa <adres>' -> zakodowany nagłówek (nazwa wyglądająca jak adres idzie w cudzysłów).
     m = re.fullmatch(r"\s*(.*?)\s*<([^<>]+@[^<>]+)>\s*", value)
     if not m:
         return value

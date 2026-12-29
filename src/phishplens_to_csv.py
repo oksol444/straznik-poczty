@@ -1,7 +1,4 @@
-"""PhishPLENS (.eml + labels_*.csv) -> CSV.
-
-Użycie:  python -I src/phishplens_to_csv.py [--input KATALOG] [--output PLIK.csv]
-"""
+# PhishPLENS (.eml + labels_*.csv) -> CSV.
 
 import argparse
 import csv
@@ -31,7 +28,7 @@ def parse_eml(path: Path) -> dict:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="PhishPLENS (.eml + labels_*.csv) -> CSV.", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--input", type=Path, default=DEFAULT_INPUT, help="rozpakowany katalog PhishPLENS")
     ap.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="docelowy plik CSV")
     args = ap.parse_args()

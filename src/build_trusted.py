@@ -1,7 +1,4 @@
-"""Buduje listę zaufanych nadawców z bezpiecznych maili użytkownika.
-
-Użycie:  python -I src/build_trusted.py --source moje
-"""
+# Lista zaufanych nadawców z bezpiecznych maili użytkownika.
 
 import argparse
 import sys
@@ -17,7 +14,7 @@ DATA = ROOT / "data" / "processed" / "dataset_clean.csv"
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description="Buduje listę zaufanych nadawców z bezpiecznych maili użytkownika.", formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", default="moje", help="przedrostek id maili użytkownika w dataset_clean.csv")
     args = ap.parse_args()
     df = pd.read_csv(DATA, keep_default_na=False, dtype=str)

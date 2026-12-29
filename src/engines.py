@@ -1,9 +1,7 @@
-"""Silniki oceny: model ML albo model językowy. Wybrany silnik jest zapisany w models/engine.json.
-
-Progi pochodzą z pliku modelu (ML) albo z kalibracji (LLM).
-"""
+# Silniki oceny: model ML (progi z pliku) albo LLM (progi z kalibracji).
 
 import json
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -47,14 +45,15 @@ class LLMEngine:
         self.label = f"AI: {cfg['provider']} / {cfg['model']}"
 
     def model_scores(self, rows):
-        return score_rows(self.provider, rows, unknown=self.thresholds["warning"])
+        # NaN = brak oceny; _classify zamienia go na próg ostrzeżenia
+        return score_rows(self.provider, rows, unknown=np.nan)
 
     def classify(self, rows, trusted=None):
         return _classify(self, rows, trusted)
 
 
 def score_rows(provider, rows, unknown: float, progress=None):
-    """Gdy ocena się nie uda, mail dostaje wynik `unknown` (próg ostrzeżenia)."""
+    # Gdy ocena się nie uda, mail dostaje wynik `unknown` (próg ostrzeżenia).
     from llm_providers import LLMError, llm_view
     views = [llm_view(r) for _, r in rows.iterrows()]
     out_s, out_r = [unknown] * len(views), [[] for _ in views]
@@ -63,10 +62,15 @@ def score_rows(provider, rows, unknown: float, progress=None):
     def one(i):
         try:
             res = provider.score(views[i])
-            out_s[i] = res["score"]
-            out_r[i] = [f"AI: {r}" for r in res["reasons"]]
+            score = float(res["score"])
+            if not 0.0 <= score <= 1.0:
+                raise ValueError(f"wynik spoza zakresu: {score}")
+            out_r[i] = [f"AI: {r}" for r in (res.get("reasons") or []) if isinstance(r, str)]
+            out_s[i] = score
         except LLMError as e:
             out_r[i] = [f"AI nie oceniło maila ({e}) - ostrożnie: ostrzeżenie"]
+        except Exception as e:  # zła odpowiedź (JSON, typy)
+            out_r[i] = [f"AI zwróciło niepoprawną odpowiedź ({type(e).__name__}) - ostrożnie: ostrzeżenie"]
         done[0] += 1
         if progress:
             progress(done[0], len(views))
@@ -77,12 +81,19 @@ def score_rows(provider, rows, unknown: float, progress=None):
 
 def _classify(engine, rows, trusted):
     ms, extra = engine.model_scores(rows)
+    ms = np.asarray(ms, dtype=float)
+    failed = np.isnan(ms)
+    # bez oceny: próg ostrzeżenia i bez obniżki dla zaufanego nadawcy, więc nigdy OK
+    ms = np.where(failed, engine.thresholds["warning"], ms)
     final = final_scores(ms, rows, trusted=trusted)
+    if failed.any():
+        plain = final_scores(ms, rows, trusted=None)
+        final = [p if f else s for s, p, f in zip(final, plain, failed)]
     out = []
-    for m, s, ex, (_, row) in zip(ms, final, extra, rows.iterrows()):
+    for m, s, ex, f, (_, row) in zip(ms, final, extra, failed, rows.iterrows()):
         why = list(ex) + list(rule_reasons(row))
-        if trusted is not None and trusted.is_trusted(row):
-            why.append("zaufany nadawca (znany z historii skrzynki, zweryfikowany DKIM/SPF)")
+        if not f and trusted is not None and trusted.is_trusted(row):
+            why.append("zaufany nadawca (znany z historii skrzynki, zweryfikowany DMARC/DKIM)")
         out.append(Decision(decide(s, engine.thresholds), float(s), float(m), tuple(why)))
     return out
 
@@ -106,14 +117,16 @@ def save_engine(cfg: dict, path: Path = ENGINE_FILE):
     if cfg["type"] == "llm":
         validate_thresholds(cfg.get("thresholds"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
 
 
 # kalibracja
 
 
 def calibrate_llm(provider_name: str, model: str, rows, effort: str = "low", progress=None) -> dict:
-    """Wyznacza progi na oznaczonych mailach tą samą metodą co dla ML."""
+    # Wyznacza progi na oznaczonych mailach tą samą metodą co dla ML.
     from llm_providers import make_provider
     from tune import TARGET_PRECISION, TARGET_PRECISION_WARNING, cv_threshold
     prov = make_provider(provider_name, model, effort=effort)

@@ -1,11 +1,5 @@
-"""Decyzja o mailu na podstawie dwóch progów z pliku modelu.
-
-    wynik >= spam     -> SPAM
-    wynik >= warning  -> WARNING
-    w pozostałych     -> OK
-
-Progi nie mają wartości domyślnych - brak progów w modelu to ThresholdError.
-"""
+# Decyzja z dwóch progów z pliku modelu: >= spam -> SPAM, >= warning -> WARNING, inaczej OK.
+# Brak progów to ThresholdError (bez wartości domyślnych).
 
 import sys
 from dataclasses import dataclass
@@ -21,7 +15,8 @@ DEFAULT_MODEL = paths.MODELS / "baseline_tfidf_lr.joblib"
 
 
 class ThresholdError(ValueError):
-    """Brak lub niepoprawne progi w pliku modelu."""
+    # Brak lub niepoprawne progi w pliku modelu.
+    pass
 
 
 @dataclass(frozen=True)
@@ -52,7 +47,6 @@ def decide(score: float, thresholds: dict) -> str:
 
 
 def load_bundle(path: Path = DEFAULT_MODEL) -> dict:
-    """Wczytuje model i sprawdza progi."""
     import joblib
     bundle = joblib.load(path)
     bundle["thresholds"] = validate_thresholds(bundle.get("thresholds"))
@@ -60,7 +54,7 @@ def load_bundle(path: Path = DEFAULT_MODEL) -> dict:
 
 
 def classify(bundle: dict, rows, trusted=None) -> list:
-    """rows z prepare.py; trusted - opcjonalnie TrustedSenders. Zwraca Decision dla każdego maila."""
+    # rows z prepare.py; trusted - opcjonalnie TrustedSenders.
     from scoring import final_scores, reasons
     model_scores = bundle["model"].predict_proba(rows)[:, 1]
     final = final_scores(model_scores, rows, trusted=trusted)
@@ -68,6 +62,6 @@ def classify(bundle: dict, rows, trusted=None) -> list:
     for m, s, (_, row) in zip(model_scores, final, rows.iterrows()):
         why = list(reasons(row))
         if trusted is not None and trusted.is_trusted(row):
-            why.append("zaufany nadawca (znany z historii skrzynki, zweryfikowany DKIM/SPF)")
+            why.append("zaufany nadawca (znany z historii skrzynki, zweryfikowany DMARC/DKIM)")
         out.append(Decision(decide(s, bundle["thresholds"]), float(s), float(m), tuple(why)))
     return out

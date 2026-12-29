@@ -1,4 +1,4 @@
-"""Pola maila: nagłówki, treść, linki, załączniki. Linki i załączniki nie są otwierane."""
+# Pola maila: nagłówki, treść, linki, załączniki.
 
 import email
 import re
@@ -6,18 +6,18 @@ from email import policy
 from html.parser import HTMLParser
 
 URL_RE = re.compile(r"""https?://[^\s<>"'()\]]+""", re.IGNORECASE)
-# "SPF_PASS" (SpamAssassin) albo "spf=pass" (Authentication-Results); SPF_HELO_* pomijamy
-AUTH_RE = re.compile(r"\b(SPF|DKIM|DMARC)(?:_(?!HELO)|=)([A-Za-z]+)", re.IGNORECASE)
+_COMMENT_RE = re.compile(r"\([^()]*\)")
+_RESINFO_RE = re.compile(r"\s*([a-z0-9-]+)\s*=\s*([a-z0-9-]+)(.*)", re.IGNORECASE | re.DOTALL)
+_PROP_RE = re.compile(r"\b([a-z]+\.[a-z0-9-]+)\s*=\s*(\"[^\"]*\"|[^\s;]+)", re.IGNORECASE)
 
 MESSAGE_FIELDS = [
     "from", "reply_to", "return_path", "to", "subject", "date",
-    "spf", "dkim", "dmarc", "spam_score",
+    "spf", "dkim", "dmarc", "dkim_domain", "received_ts", "spam_score",
     "has_html", "num_urls", "urls", "url_domains",
     "attachment_names", "body",
 ]
 
-# Prosty detektor pl/en po częstych słowach.
-# Bez krótkich słów typu "i", "to", "do" - dawały fałszywe trafienia (np. w kodzie).
+# Detektor pl/en po częstych słowach; bez krótkich typu "i", "to" (fałszywe trafienia).
 _STOPWORDS = {
     "pl": "że się nie jest jak lub oraz dla przez jeśli twoje twoja twój państwa prosimy konto"
           " został została zostało może będzie które który aby tym tego są pan pani bardzo",
@@ -45,7 +45,7 @@ def detect_language(text: str) -> str:
 
 
 class _HTMLToText(HTMLParser):
-    """Wyciąga widoczny tekst i adresy z href z HTML-a."""
+    # Wyciąga widoczny tekst i adresy z href z HTML-a.
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -102,6 +102,66 @@ def header(msg, name: str) -> str:
     return " ".join(str(value or "").split())
 
 
+def _all_headers(msg, name: str) -> list:
+    try:
+        return [" ".join(str(v or "").split()) for v in (msg.get_all(name) or [])]
+    except Exception:
+        return []
+
+
+def _authserv_ids() -> set:
+    # Zaufane serwery odbiorcy (trust.authserv_ids); pusta lista = tylko najwyższy nagłówek.
+    try:
+        import settings
+        return {str(i).strip().lower() for i in settings.get("trust", "authserv_ids") if str(i).strip()}
+    except Exception:
+        return set()
+
+
+def auth_results(msg) -> dict:
+    # Wyniki SPF/DKIM/DMARC tylko z Authentication-Results serwera odbiorcy.
+    # X-Spam-Status i niższe nagłówki może dopisać nadawca, więc ich nie czytamy.
+    headers = _all_headers(msg, "Authentication-Results")
+    ids = _authserv_ids()
+    if ids:
+        headers = [h for h in headers if (h.split(";", 1)[0].split() or [""])[0].lower() in ids]
+    else:
+        headers = headers[:1]
+    out, dkim_results, dkim_domains = {}, [], []
+    for h in headers:
+        while _COMMENT_RE.search(h):
+            h = _COMMENT_RE.sub(" ", h)
+        for part in h.split(";")[1:]:
+            m = _RESINFO_RE.match(part)
+            if not m:
+                continue
+            method, result = m.group(1).lower(), m.group(2).lower()
+            props = {k.lower(): v.strip('"').lower() for k, v in _PROP_RE.findall(m.group(3))}
+            if method == "dkim":
+                dkim_results.append(result)
+                d = props.get("header.d") or props.get("header.i", "").split("@")[-1]
+                if result == "pass" and d and d not in dkim_domains:
+                    dkim_domains.append(d.strip("."))
+            elif method in ("spf", "dmarc"):
+                out.setdefault(method, result)
+    if dkim_results:
+        out["dkim"] = "pass" if "pass" in dkim_results else dkim_results[0]
+    out["dkim_domain"] = " ".join(dkim_domains)
+    return out
+
+
+def received_ts(msg) -> str:
+    # Czas z najwyższego Received (dopisał go serwer odbiorcy, nie nadawca).
+    from email.utils import parsedate_to_datetime
+    rec = _all_headers(msg, "Received")
+    if not rec or ";" not in rec[0]:
+        return ""
+    try:
+        return str(int(parsedate_to_datetime(rec[0].rsplit(";", 1)[1].strip()).timestamp()))
+    except Exception:
+        return ""
+
+
 def message_from_bytes(data: bytes):
     return email.message_from_bytes(data, policy=policy.default)
 
@@ -140,13 +200,8 @@ def parse_message(msg) -> dict:
         if d and d not in domains:
             domains.append(d)
 
-    spam_status = header(msg, "X-Spam-Status") + " " + header(msg, "Authentication-Results")
-    auth = {}
-    for k, v in AUTH_RE.findall(spam_status):
-        if k.lower() == "spf" and v.lower() == "helo":
-            continue
-        auth.setdefault(k.lower(), v.lower())
-    score = re.search(r"score=(-?[\d.]+)", spam_status)
+    auth = auth_results(msg)
+    score = re.search(r"score=(-?[\d.]+)", header(msg, "X-Spam-Status"))
 
     return {
         "from": header(msg, "From"),
@@ -158,6 +213,8 @@ def parse_message(msg) -> dict:
         "spf": auth.get("spf", ""),
         "dkim": auth.get("dkim", ""),
         "dmarc": auth.get("dmarc", ""),
+        "dkim_domain": auth.get("dkim_domain", ""),
+        "received_ts": received_ts(msg),
         "spam_score": score.group(1) if score else header(msg, "X-Spam-Score"),
         "has_html": int(bool(html)),
         "num_urls": len(urls),

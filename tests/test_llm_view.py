@@ -1,4 +1,4 @@
-"""Co trafia do zewnętrznego modelu językowego i jak czytamy jego odpowiedź."""
+# Co trafia do zewnętrznego modelu językowego i jak czytamy jego odpowiedź.
 
 import pytest
 

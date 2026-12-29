@@ -1,7 +1,5 @@
-"""Funkcje używane w zapisanym modelu (pipeline scikit-learn): cechy dodatkowe i embeddingi.
-
-Muszą być w osobnym module, bo pickle zapisuje odwołanie "moduł.funkcja".
-"""
+# Cechy dodatkowe i embeddingi używane w zapisanym modelu.
+# Muszą być w osobnym module, bo pickle zapisuje odwołanie "moduł.funkcja".
 
 import re
 
@@ -17,6 +15,59 @@ def numeric(X):
 
 def numeric_names(transformer, input_features):
     return np.array(["reply_to_differs", "log_num_urls"])
+
+
+# Wersja cech 2: bez artefaktów źródeł danych.
+NUMERIC_V2_COLUMNS = ["num_urls", "from_domain", "reply_to_address"]
+URL_BUCKETS = [(1, 3), (4, 10), (11, 10**9)]
+_SLD = {"com", "co", "org", "net", "gov", "edu", "ac", "biz", "info"}
+
+
+def base_domain(domain: str) -> str:
+    # 'mail.allegro.pl' -> 'allegro.pl', 'x.firma.com.pl' -> 'firma.com.pl'
+    parts = (domain or "").lower().strip(".").split(".")
+    if len(parts) >= 3 and parts[-2] in _SLD and len(parts[-1]) == 2:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def reply_domain_differs(from_domain: str, reply_to_address: str) -> float:
+    # Reply-To w innej domenie niż From (newslettery z bounce@ tej samej firmy się nie liczą).
+    if "@" not in (reply_to_address or ""):
+        return 0.0
+    rd = reply_to_address.rsplit("@", 1)[1].lower()
+    return float(base_domain(rd) != base_domain(from_domain))
+
+
+def numeric_v2(X):
+    rows = X[NUMERIC_V2_COLUMNS].itertuples(index=False) if hasattr(X, "itertuples") else X
+    out = []
+    for n, fd, ra in rows:
+        n = float(n or 0)
+        out.append([reply_domain_differs(fd, ra)] + [float(lo <= n <= hi) for lo, hi in URL_BUCKETS])
+    return np.array(out, dtype=float).reshape(-1, 1 + len(URL_BUCKETS))
+
+
+def numeric_v2_names(transformer, input_features):
+    return np.array(["reply_domain_differs"] + [f"urls_{lo}_{hi if hi < 10**9 else 'plus'}" for lo, hi in URL_BUCKETS])
+
+
+def meta_tokens(meta: str, domains: str = "multi_source", allowed=None) -> list:
+    # Bez att:* (załączniki oceniają reguły) i from:none (brak nadawcy w CERT 2025).
+    out = []
+    for t in (meta or "").lower().split():
+        if t.startswith("att:") or t == "from:none" or "<org_domain>" in t:
+            continue
+        if domains == "none" and not t.startswith("from:<"):
+            continue
+        if domains == "multi_source" and allowed is not None and t not in allowed:
+            continue
+        out.append(t)
+    return out
+
+
+def _identity(tokens):
+    return tokens
 
 
 # marka: (wzorzec nazwy, fragment domeny podróbek, oficjalne domeny)
@@ -192,7 +243,7 @@ def _key(text: str) -> str:
 
 
 def embed(texts, model_name: str, batch_size: int = 32) -> np.ndarray:
-    """Embeddingi tekstów z pamięcią podręczną na dysku."""
+    # Embeddingi tekstów z pamięcią podręczną na dysku.
     cache = _load_cache(model_name)
     keys = [_key(t) for t in texts]
     missing = [(k, t) for k, t in dict(zip(keys, texts)).items() if k not in cache]
@@ -218,7 +269,7 @@ def embed(texts, model_name: str, batch_size: int = 32) -> np.ndarray:
 
 
 class EmbeddingFeatures(BaseEstimator, TransformerMixin):
-    """Kolumna tekstu -> embedding. W pliku modelu zapisuje się tylko nazwa modelu."""
+    # Kolumna tekstu -> embedding.
 
     def __init__(self, model_name: str = "intfloat/multilingual-e5-base", scale: float = 1.0):
         self.model_name, self.scale = model_name, scale
@@ -235,3 +286,36 @@ class EmbeddingFeatures(BaseEstimator, TransformerMixin):
 
     def _dim(self):
         return embed(["x"], self.model_name).shape[1]
+
+
+class MetaTokens(BaseEstimator, TransformerMixin):
+    # Kolumny meta + source -> TF-IDF tokenów; domeny tylko z >= min_sources źródeł.
+
+    def __init__(self, domains: str = "multi_source", min_sources: int = 2, min_df: int = 2):
+        self.domains, self.min_sources, self.min_df = domains, min_sources, min_df
+
+    def _tokens(self, X):
+        allowed = getattr(self, "allowed_", None)
+        return [meta_tokens(m, self.domains, allowed) for m in X["meta"]]
+
+    def fit(self, X, y=None):
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        self.allowed_ = None
+        if self.domains == "multi_source":
+            seen = {}
+            for toks, src in zip(self._tokens(X), X["source"]):
+                for t in set(toks):
+                    seen.setdefault(t, set()).add(src)
+            self.allowed_ = {t for t, s in seen.items() if len(s) >= self.min_sources}
+        docs = self._tokens(X)
+        self.vec_ = TfidfVectorizer(analyzer=_identity, min_df=self.min_df)
+        if not any(docs):
+            docs = [["meta:empty"]]  # pusty słownik wywołałby błąd
+        self.vec_.fit(docs)
+        return self
+
+    def transform(self, X):
+        return self.vec_.transform(self._tokens(X))
+
+    def get_feature_names_out(self, input_features=None):
+        return self.vec_.get_feature_names_out()

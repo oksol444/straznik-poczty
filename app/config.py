@@ -1,4 +1,4 @@
-"""Konfiguracja kont pocztowych (app/config.toml, wzór w config.example.toml)."""
+# Konfiguracja kont pocztowych (app/config.toml, wzór w config.example.toml).
 
 import os
 import tomllib
@@ -106,7 +106,7 @@ def _toml_value(v) -> str:
 
 
 def save_config(app: dict, accounts: list, path: Path = CONFIG_FILE):
-    """Hasła nie trafiają do pliku."""
+    # Hasła nie trafiają do pliku.
     lines = ["# Plik zapisany przez interfejs graficzny (python -m app gui). Hasła są w Menedżerze poświadczeń.", "",
              "[app]"]
     lines += [f"{k} = {_toml_value(app[k])}" for k in APP_KEYS if k in app]
@@ -116,11 +116,10 @@ def save_config(app: dict, accounts: list, path: Path = CONFIG_FILE):
     text = "\n".join(lines) + "\n"
     tomllib.loads(text)  # zapisujemy tylko poprawny TOML
     load_config_text_check(text)
-    path.write_text(text, encoding="utf-8")
+    paths.write_atomic(path, text)
 
 
 def load_config_text_check(text: str):
-    """Sprawdza, czy konfiguracja da się wczytać."""
     import tempfile
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "c.toml"

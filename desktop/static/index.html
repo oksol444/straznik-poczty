@@ -475,7 +475,7 @@ function engineText() {
   if (!e.configured) return `<div class="note">Nie wybrano sposobu sprawdzania.</div>`;
   if (e.loading) return `<div class="muted">Wczytywanie…</div>`;
   if (!e.ok) return `<div class="note bad">Sprawdzanie nie działa: ${esc(friendlyErr(e.error))}</div><details><summary class="small">Szczegóły</summary><pre>${esc(e.error)}</pre></details>`;
-  return `<b>${esc(engineName(e))}</b>${e.type === "ml" ? `<div class="muted small">Działa na tym komputerze – maile nie są nigdzie wysyłane.</div>` : `<div class="muted small">Maile (bez Twoich danych osobowych) są wysyłane do dostawcy AI.</div>`}
+  return `<b>${esc(engineName(e))}</b>${e.type === "ml" ? `<div class="muted small">Działa na tym komputerze – maile nie są nigdzie wysyłane.</div>` : `<div class="muted small">Treść maili jest wysyłana do dostawcy AI. Program ukrywa Twój adres, imię i nazwisko z ustawień konta oraz numery.</div>`}
     <details><summary class="small">Szczegóły</summary><div class="small muted">Plik: ${esc(e.type === "ml" ? modelFile(e) : e.model)} · progi: spam od ${comma(e.thresholds?.spam)}, ostrzeżenie od ${comma(e.thresholds?.warning)}</div></details>`;
 }
 const SHIELD_MARK = {on:'<path class="mark" d="m45 60 10 10 21-22"/>',
@@ -641,7 +641,7 @@ function aiPanelRender(el, keep) {
     <div class="row">${p.needs_key ? `<button class="btn secondary" data-act="saveKey">Zapisz klucz</button>` : ""}<button class="btn secondary" data-act="loadModels">Wczytaj listę modeli</button></div>
     ${field("aiModel", "Model", models.length ? "" : "wczytaj listę albo wpisz nazwę", curModel, models.length ? "select:" + models.join(",") : "text")}
     ${prov === "claude" ? `<details id="aiAdv"><summary class="small">Zaawansowane</summary>${field("aiEffort", "Wysiłek modelu", "niski wystarcza do oceny maili i jest tańszy", effort, "select:low=niski,medium=średni,high=wysoki")}</details>` : ""}
-    <div class="info">🔒 Przed wysłaniem do ${esc(p.name)} program usuwa Twoje imię, adres, numery telefonów, PESEL i numery kont. Polecenia zawarte w mailu są ignorowane.</div>
+    <div class="info">🔒 Przed wysłaniem do ${esc(p.name)} program ukrywa Twój adres, imię i nazwisko podane w ustawieniach konta, numery telefonów, PESEL, numery kont i kody. Reszta treści maila trafia do dostawcy. Polecenia zawarte w mailu są ignorowane.</div>
     <div class="info">📏 <b>Dopasowanie:</b> model oceni 120 przykładowych maili, a program ustali, od jakiej oceny mail trafia do spamu, a od jakiej dostaje ostrzeżenie.
       To ok. 120 zapytań – ${prov==="ollama" ? "lokalnie, bez opłat" : prov==="gemini" ? "zwykle mieści się w darmowym limicie" : "płatne według cennika dostawcy"}.</div>
     <div class="row"><button class="btn secondary" data-act="testAI">Test (1 zapytanie)</button><button class="btn" data-act="calibrate">Dopasuj do mojej poczty i użyj</button></div>
@@ -687,6 +687,7 @@ function accForm(a, i, wiz=false) {
   return `<div class="card" data-form id="af_${i}"><h3>${a.user ? esc(a.user) : "Nowe konto"} ${!isNew ? (a.has_password ? '<span class="badge b-ok">hasło zapisane</span>' : '<span class="badge b-spam">brak hasła</span>') : ""}</h3>
     <label class="f"><span><b>Poczta</b><i></i></span>${provSelect(`a${i}_provider`, prov)}</label>
     ${field(`a${i}_user`, "Adres e-mail", "", a.user ?? "", "email", 'autocomplete="off"')}
+    ${field(`a${i}_owner`, "Imię i nazwisko", "nieobowiązkowe – program ukrywa je w treści maili, np. przed wysłaniem do modelu AI", a.owner ?? "", "text", 'autocomplete="off"')}
     ${field(`a${i}_password`, "Hasło", isNew ? "Gmail, Yahoo, iCloud: hasło do aplikacji" : a.has_password ? "puste = bez zmian" : "żadne hasło nie jest zapisane – wpisz je", "", "password", 'autocomplete="new-password"')}
     <div class="info small" id="a${i}_hint">${HINT[prov]||""}</div>
     <details id="a${i}_adv"><summary>Zaawansowane</summary>${ACC_ADV.map(([k,l,h,t]) => field(`a${i}_${k}`, l, h, a[k] ?? "", t)).join("")}</details>
@@ -704,7 +705,7 @@ function renderAccounts() {
   put("accForms", S.config.accounts.map((a,i) => accForm(a,i)).join(""), sig);
   renderAccStatus();
   const A = [["check_interval_seconds","Sprawdzaj pocztę co (sekundy)"],["initial_history","Ile starszych maili przejrzeć na start","służy do poznania zaufanych nadawców"]];
-  put("appForm", A.map(([k,l,h]) => field("app_"+k, l, h||"", S.config.app[k], "number", 'min="1"')).join(""), JSON.stringify(S.config.app));
+  put("appForm", A.map(([k,l,h]) => field("app_"+k, l, h||"", S.config.app[k], "number", `min="${k === "check_interval_seconds" ? 30 : 1}"`)).join(""), JSON.stringify(S.config.app));
 }
 function renderAccStatus() {
   const errs = runErrors();
@@ -733,7 +734,7 @@ async function runInit(name) {
   return {ok:false, raw:"Przekroczono czas oczekiwania na pocztę"};
 }
 async function saveAcc(i, wiz) {
-  const d = {original_name: val(`a${i}_original`), provider: val(`a${i}_provider`), user: val(`a${i}_user`).trim(), password: val(`a${i}_password`)};
+  const d = {original_name: val(`a${i}_original`), provider: val(`a${i}_provider`), user: val(`a${i}_user`).trim(), owner: val(`a${i}_owner`).trim(), password: val(`a${i}_password`)};
   ACC_ADV.forEach(([k]) => d[k] = val(`a${i}_${k}`));
   if (!d.user) { toast("Podaj adres e-mail", true); return $(`a${i}_user`)?.focus(); }
   if (!d.name) d.name = d.user.split("@")[0].replace(/[^A-Za-z0-9_]/g, "_").slice(0, 30) || "konto";
@@ -812,7 +813,7 @@ const saveLearnApp = () => { clean("learnApp"); return act(() => api("/api/app",
 const SEC = {attachments:"Załączniki", trust:"Zaufani nadawcy", blocklist:"Lista CERT", feedback:"Waga oznaczeń", retrain_gate:"Kontrola jakości uczenia"};
 const SEC_ADV = ["feedback", "retrain_gate"], SEC_INLINE = ["blocklist"], KEY_ADV = ["trust.authserv_ids", "trust.observe_factor"];
 const LBL = {
-  "attachments.high_weight":["Siła reguły: niebezpieczne załączniki","0–1; 0,8 = taki mail prawie na pewno trafi do spamu"],
+  "attachments.high_weight":["Siła reguły: niebezpieczne załączniki","0–1; 0,8 = taki mail dostanie co najmniej ostrzeżenie, a przy podejrzanej treści trafi do spamu"],
   "attachments.medium_weight":["Siła reguły: ryzykowne załączniki","0–1; im więcej, tym ostrzej"],
   "attachments.high_ext":["Niebezpieczne typy plików","programy, skrypty, strony HTML…; rozdziel przecinkami"],
   "attachments.medium_ext":["Ryzykowne typy plików","archiwa, dokumenty z makrami; rozdziel przecinkami"],
@@ -833,6 +834,8 @@ const LBL = {
   "feedback.client_repeat":["Waga oznaczeń przy douczaniu","to samo dla modelu douczanego na Twojej poczcie"],
   "retrain_gate.ham_spam_max_increase":["Dopuszczalny wzrost fałszywych alarmów","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
   "retrain_gate.phish_spam_max_decrease":["Dopuszczalny spadek wykrywania","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
+  "retrain_gate.ham_warning_max_increase":["Dopuszczalny wzrost ostrzeżeń na dobrych mailach","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
+  "retrain_gate.llm_min_detection":["Minimalna wykrywalność modelu AI","w procentach przykładów; słabszy model AI jest odrzucany przy dopasowaniu"],
   "retrain_gate.cert_ok_max_increase":["Dopuszczalny wzrost przeoczeń CERT","w punktach procentowych; powyżej – nowa wersja jest odrzucana"],
 };
 function secSkeleton(sec) { return `<details class="card" id="sd_${sec}"><summary><b>${SEC[sec]}</b></summary><div data-form id="sf_${sec}"></div>

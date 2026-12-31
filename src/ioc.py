@@ -13,8 +13,9 @@ from urllib.parse import quote, unquote, urlsplit
 import idna
 
 from attachment_rules import attachment_risk
-from features import BRANDS, SHORTENERS, _brands_in, _official, base_domain
-from scoring import _lookalike, blocklisted
+from clean_dataset import FREEMAIL_DOMAINS, OTHER_FREEMAIL
+from features import BRANDS, SHORTENERS, _brands_in, _official, base_domain, plain_letters
+from scoring import _lookalike, blocklisted, genuine_host
 from trusted_senders import is_relay_sender
 
 # Pewność 0-100: ustalona ręcznie, nie wyliczona z danych.
@@ -30,11 +31,7 @@ SHARED_HOSTS = SHORTENERS | {
     "onedrive.live.com", "dropbox.com", "wetransfer.com", "we.tl", "github.com", "raw.githubusercontent.com",
     "amazonaws.com", "mediafire.com", "surveymonkey.com", "ipfs.io", "t.me", "telegra.ph", "canva.com", "notion.site", "linktr.ee",
 }
-FREEMAIL = {
-    "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "aol.com",
-    "proton.me", "protonmail.com", "gmx.com", "gmx.net", "mail.ru", "yandex.ru", "wp.pl", "o2.pl", "onet.pl",
-    "op.pl", "interia.pl", "poczta.fm", "tlen.pl", "tutamail.com", "tuta.com", "tuta.io", "mail.com", "zoho.com",
-}
+FREEMAIL = FREEMAIL_DOMAINS | OTHER_FREEMAIL | {"tutamail.com"}
 # Wysyłka dla wielu klientów: adres nadawcy jest wspólny.
 SHARED_SENDERS = {"netsuite.com", "sendgrid.net", "mailchimpapp.net", "amazonses.com", "mailgun.org",
                   "salesforce.com", "hubspotemail.net", "sendinblue.com", "brevosend.com", "ispgateway.de",
@@ -53,13 +50,13 @@ KNOWN_LEGIT = {
 # Marki tylko do opisu kampanii. Osobno od features.BRANDS: tamta tabela to cechy modelu,
 # więc jej zmiana wymaga treningu i nowych progów.
 EXTRA_BRANDS = {"ing": re.compile(r"\bINGBANK\b"), "bnp_paribas": re.compile(r"(?i)\bbnp\s*paribas\b")}
-# Litery cyrylicy i greki wyglądające jak łacińskie
-CONFUSABLES = str.maketrans("аеорсухіјѕАВЕКМНОРСТХІЈЅΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "aeopcyxijsABEKMHOPCTXIJSABEZHIKMNOPTYX")
-INVISIBLE_RE = re.compile("[\u00ad\u200b-\u200f\u2060\ufeff]")
 
 ADDRESS_RE = re.compile(r"[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+", re.IGNORECASE)
 HOST_RE = re.compile(r"(?=.{4,253}$)(?:[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59})")
 TOKEN_RE = re.compile(r"(?=.*\d)(?=.*[a-z])[a-z0-9_\-=.~]{24,}", re.IGNORECASE)
+
+
+DOCUMENT_RE = re.compile(r"(?=.*\d)(?=.*[a-zA-Z])[\w.=~-]{8,}")
 
 
 @dataclass
@@ -90,8 +87,7 @@ def official_domain(host: str) -> bool:
 
 def brands_in(text: str) -> set:
     # Marki także po podmianie liter: „lNG” z małym L, „Nеtflix” z cyrylicą.
-    plain = INVISIBLE_RE.sub("", text or "").translate(CONFUSABLES)
-    plain = re.sub(r"\bl(?=[A-Z]{2})", "I", plain)
+    plain = re.sub(r"\bl(?=[A-Z]{2})", "I", plain_letters(text))
     return set(_brands_in(plain)) | {b for b, rx in EXTRA_BRANDS.items() if rx.search(plain)}
 
 
@@ -140,6 +136,15 @@ def _victim_domains(addresses) -> set:
     return {base_domain(a.rsplit("@", 1)[1]) for a in addresses if "@" in a} - FREEMAIL
 
 
+def _names_document(url: str, host: str) -> bool:
+    # Czy przycięty adres we wspólnej usłudze wskazuje jeszcze konkretny dokument.
+    # Sam ".../drawings/d/" albo ".../uc" pasowałby do plików wszystkich użytkowników.
+    segments = [s for s in urlsplit(url).path.split("/") if s]
+    if _in(host, SHORTENERS):
+        return bool(segments)
+    return any(DOCUMENT_RE.fullmatch(s) for s in segments)
+
+
 def clean_url(url: str, victims=frozenset()):
     # -> (adres, host, czy_przycięty) albo None. Usuwa login, parametry, kotwicę
     # i ścieżkę od miejsca, w którym zaczyna się adres e-mail, domena odbiorcy lub długi token.
@@ -153,10 +158,13 @@ def clean_url(url: str, victims=frozenset()):
         return None
     forms = _victim_forms(victims) | _victim_domains(victims)
     trimmed = bool(parts.query or parts.fragment)
+    shared = _in(host, SHARED_HOSTS)
     kept = []
     for seg in (parts.path or "/").split("/")[1:]:
         plain = unquote(seg).lower()
-        if ADDRESS_RE.search(plain) or TOKEN_RE.fullmatch(plain) or any(f in plain for f in forms):
+        # we wspólnej usłudze długi ciąg to identyfikator dokumentu, bez niego wskaźnik blokowałby całą usługę
+        token = TOKEN_RE.fullmatch(plain) and not shared
+        if ADDRESS_RE.search(plain) or token or any(f in plain for f in forms):
             trimmed = True
             kept.append("")
             break
@@ -184,6 +192,8 @@ def extract(parsed: dict, files=(), own_addresses=(), own_domains=(), blocklist=
     own = {a.lower() for a in own_addresses}
     own_domains = {d.lower() for d in own_domains}
     victims = own | set(_addresses(parsed.get("to", "")))
+    # firma odbiorcy też nie może trafić do eksportu (np. nadawca podszywa się pod jej kadry)
+    own_domains |= {d for d in _victim_domains(victims) if not blocklisted([d], blocklist)}
     found, skipped = {}, []
 
     def add(kind, value, confidence, reason, prefix=False):
@@ -221,17 +231,18 @@ def extract(parsed: dict, files=(), own_addresses=(), own_domains=(), blocklist=
             add("url", url, *evidence, trimmed)
         elif shared:
             # sam host po przycięciu nic nie mówi, a blokowałby całą usługę
-            if urlsplit(url).path == "/":
+            if urlsplit(url).path == "/" or (trimmed and not _names_document(url, host)):
                 skip(host, "wspólna usługa bez konkretnej ścieżki")
             else:
                 add("url", url, IN_PHISHING, "konkretny adres we wspólnej usłudze", trimmed)
-        elif official_domain(host):
+        elif official_domain(host) or genuine_host(host):
             skip(host, "oficjalna domena marki")
         elif _in(host, KNOWN_LEGIT):
             skip(host, "znany legalny serwis")
         else:
             # sama strona główna to tyle co domena: blokada uderzyłaby w całą, być może przejętą witrynę
-            home = urlsplit(url).path == "/" and not trimmed
+            # (także po odcięciu parametrów, bo wzorzec obejmuje wtedy wszystko w tej domenie)
+            home = urlsplit(url).path == "/"
             add("url", url, CONTEXT if home else IN_PHISHING,
                 "strona główna linkowana w phishingu" if home else "link w phishingu", trimmed)
             add("domain", host, CONTEXT, "host linku, może być przejętą stroną")
@@ -253,7 +264,7 @@ def extract(parsed: dict, files=(), own_addresses=(), own_domains=(), blocklist=
                 add("email", address, IN_PHISHING, f"{label} phishingu (darmowa skrzynka)")
             elif _in(domain, SHARED_SENDERS) or is_relay_sender(address):
                 skip(domain, f"{label}: wspólna usługa wysyłkowa")
-            elif official_domain(domain):
+            elif official_domain(domain) or genuine_host(domain):
                 skip(domain, f"{label}: oficjalna domena marki, adres prawdopodobnie podrobiony")
             else:
                 evidence = _evidence(domain, blocklist)

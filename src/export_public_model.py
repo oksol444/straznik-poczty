@@ -20,7 +20,7 @@ from tune import MAX_HAM_FPR_SPAM, MAX_HAM_FPR_WARNING, choose_thresholds, cross
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "dist_models"
-PRIVATE_SOURCES = ("moje", "fb_", "hist_")  # nigdy w modelu publicznym
+PUBLIC_SOURCES = {"phishplens", "nazario", "spamassassin", "cert_pl", "cert_pl_2025"}  # nic innego w modelu publicznym
 TEST_SOURCES = {"cert_pl"}                  # CERT 2026 - tylko test
 CALIB_N = {"pl": 70, "en": 50}  # rozmiar zestawu kalibracyjnego
 N_JOBS = 4
@@ -48,10 +48,9 @@ def sha256(path: Path) -> str:
 
 def public_frame(params) -> tuple:
     df = load(DEFAULT_DATA, params["max_body_chars"])
-    private = df.source.str.startswith(PRIVATE_SOURCES)
-    df = df[~private]
+    df = df[df.source.isin(PUBLIC_SOURCES)]
     test = df[df.source.isin(TEST_SOURCES)]
-    train = df[~df.source.isin(TEST_SOURCES) & (df.source != "synth_pl")]
+    train = df[~df.source.isin(TEST_SOURCES)]
     return train, test
 
 

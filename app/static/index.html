@@ -297,7 +297,7 @@ async function loadMessages() {
   const acc = val("msgAccount"); if (!acc) { document.getElementById("messages").innerHTML = ""; return; }
   const rows = await api(`/api/messages/${encodeURIComponent(acc)}?limit=200`);
   document.getElementById("messages").innerHTML = `<tr><th>Czas</th><th>Decyzja</th><th>Wynik</th><th>Nadawca</th><th>Temat</th><th>Powody</th><th>Oznaczenie</th></tr>` +
-    (rows.length ? rows.map(r => `<tr><td class="small">${fmtTime(r.ts)}</td><td>${badge(r.decision)}</td><td>${r.score.toFixed(2)}</td>
+    (rows.length ? rows.map(r => `<tr><td class="small">${fmtTime(r.ts)}</td><td>${badge(r.decision)}</td><td>${r.score == null ? "–" : r.score.toFixed(2)}</td>
       <td class="small">${esc(r.sender)}</td><td>${esc(r.subject)}</td><td class="small muted">${esc(r.reasons)}</td>
       <td>${r.feedback ? badge(r.feedback === "ham" ? "ok" : "spam").replace(/>.*</, ">" + (r.feedback === "ham" ? "bezpieczny" : "phishing") + "<") : ""}</td></tr>`).join("")
       : `<tr><td colspan="7" class="muted">Brak decyzji – uruchom filtr.</td></tr>`);
@@ -474,13 +474,13 @@ async function loadTrusted() {
   document.getElementById("trRule").textContent = `Zaufany: adres z ≥ ${t.min_address_count} mailami albo domena firmowa z ≥ ${t.min_domain_count} mailami,
     i tylko gdy mail przeszedł DKIM/SPF/DMARC. Usługi-przekaźniki (Google Drive, DocuSign…) nigdy nie są zaufane.`;
   const row = (v, c, min, acts) => `<tr><td>${esc(v)}</td><td>${c}</td><td>${c >= min ? badge("ok").replace(">ok<", ">zaufany<") : '<span class="muted small">za mało</span>'}</td>
-    <td>${acts.map(([a, n]) => `<button class="btn secondary" style="padding:2px 8px" onclick="trusted('${a}', '${esc(v)}')">${n}</button>`).join(" ")}</td></tr>`;
+    <td>${acts.map(([a, n]) => `<button class="btn secondary" style="padding:2px 8px" onclick="trusted('${a}', ${esc(JSON.stringify(v))})">${n}</button>`).join(" ")}</td></tr>`;
   document.getElementById("trAddr").innerHTML = `<tr><th>Adres</th><th>Maili</th><th></th><th></th></tr>` +
     t.addresses.map(([a, c]) => row(a, c, t.min_address_count, [["remove", "usuń"], ["block", "zablokuj"]])).join("");
   document.getElementById("trDom").innerHTML = `<tr><th>Domena</th><th>Maili</th><th></th><th></th></tr>` +
     t.domains.map(([d, c]) => row(d, c, t.min_domain_count, [["remove_domain", "usuń"]])).join("");
   document.getElementById("trBlocked").innerHTML = (t.blocked.length ? t.blocked.map(b => `<tr><td>${esc(b)}</td>
-    <td><button class="btn secondary" style="padding:2px 8px" onclick="trusted('unblock', '${esc(b)}')">odblokuj</button></td></tr>`).join("") : `<tr><td class="muted">Brak</td></tr>`);
+    <td><button class="btn secondary" style="padding:2px 8px" onclick="trusted('unblock', ${esc(JSON.stringify(b))})">odblokuj</button></td></tr>`).join("") : `<tr><td class="muted">Brak</td></tr>`);
 }
 async function trusted(action, value) {
   const v = value ?? val("trValue"); if (!v) return toast("Wpisz adres lub domenę", true);

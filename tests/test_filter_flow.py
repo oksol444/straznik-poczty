@@ -187,3 +187,28 @@ def test_dry_run_then_full_does_not_reprocess(env):
     assert len(spam) == 1 and b"po w" in spam[0]
     # punkt startowy nie cofa się
     assert not filt.carry_start_point("test", "INBOX", dry_state, real)
+
+
+def test_unreadable_mails_do_not_block_mailbox(env):
+    many = "".join(f"https://h{i}.pl/ " for i in range(4000))
+    for i in range(2):
+        deliver(env.mb, mail("dziwny", f"<u{i}@x>") + many.encode())
+    env.f.process_new()  # bez wyjątku i bez czekania na kolejne próby
+    assert env.f.state.folder("test", "INBOX")[1] == 2 and len(env.mb.warnings) == 2
+
+
+def test_sender_cannot_mark_mail_as_already_seen(env):
+    for text in ("PHISH 1", "PHISH 2"):
+        deliver(env.mb, mail(text, "sha1:cokolwiek"))
+        env.f.process_new()
+    assert len(env.mb.all_uids("Spam")) == 2
+
+
+def test_same_folder_in_two_roles_is_refused(env):
+    env.f.acc.report_folder = "inbox"
+    with pytest.raises(filt.MailboxError):
+        env.make()
+
+
+def test_log_reasons_hide_sender_text():
+    assert filt.log_reasons(["niebezpieczny typ pliku: a\nb.exe", "AI: tekst"]) == "niebezpieczny typ pliku; AI"

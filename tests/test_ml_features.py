@@ -89,9 +89,10 @@ def test_build_model_v2_trains_and_predicts():
 
 def test_quality_gate_ignores_single_flip():
     from desktop.learning import quality_gate
-    g = {"ham_spam_max_increase": 0.5, "phish_spam_max_decrease": 2.0, "cert_ok_max_increase": 3.4}
+    g = {"ham_spam_max_increase": 0.5, "phish_spam_max_decrease": 2.0, "cert_ok_max_increase": 3.4,
+         "ham_warning_max_increase": 1.0}
     n = 230
-    base = {"ham_spam": np.zeros(n, bool), "phish_spam": np.ones(300, bool), "cert_ok": np.zeros(30, bool)}
+    base = {"ham_spam": np.zeros(n, bool), "ham_warning": np.zeros(n, bool), "phish_spam": np.ones(300, bool), "cert_ok": np.zeros(30, bool)}
     one = {k: v.copy() for k, v in base.items()}
     one["ham_spam"][0] = True
     one["cert_ok"][0] = True

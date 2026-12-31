@@ -1,5 +1,6 @@
 # Konfiguracja kont pocztowych (app/config.toml, wzór w config.example.toml).
 
+import json
 import os
 import tomllib
 from dataclasses import dataclass, field
@@ -10,6 +11,7 @@ import sys  # noqa: E402
 sys.path.insert(0, str(ROOT / "src"))
 import paths  # noqa: E402
 CONFIG_FILE = paths.ACCOUNTS_FILE
+MIN_INTERVAL = 30  # s; częstsze sprawdzanie grozi blokadą konta przez serwer poczty
 KEYRING_SERVICE = "phishing-detector"
 
 # serwery IMAP popularnych poczt
@@ -32,6 +34,7 @@ class Account:
     name: str
     provider: str
     user: str = ""
+    owner: str = ""  # imię i nazwisko, tylko do ukrycia w treści maili
     host: str = ""
     port: int = 993
     password_env: str = ""
@@ -87,12 +90,14 @@ def load_config(path: Path = CONFIG_FILE) -> AppConfig:
         if not acc.name.replace("_", "").isalnum():
             raise SystemExit(f"Nazwa konta '{acc.name}': tylko litery, cyfry i _")
         accounts.append(acc)
-    return AppConfig(accounts=accounts, **{k: v for k, v in app.items() if k in AppConfig.__dataclass_fields__})
+    cfg = AppConfig(accounts=accounts, **{k: v for k, v in app.items() if k in AppConfig.__dataclass_fields__})
+    cfg.check_interval_seconds = max(MIN_INTERVAL, cfg.check_interval_seconds)
+    return cfg
 
 
 # zapis
 APP_KEYS = ("check_interval_seconds", "retrain_min_feedback", "retrain_min_hours", "initial_history")
-ACCOUNT_KEYS = ("name", "provider", "user", "host", "port", "password_env", "local_path", "inbox", "spam_folder",
+ACCOUNT_KEYS = ("name", "provider", "user", "owner", "host", "port", "password_env", "local_path", "inbox", "spam_folder",
                 "warning_label", "report_folder", "safe_folder")
 
 
@@ -101,8 +106,7 @@ def _toml_value(v) -> str:
         return "true" if v else "false"
     if isinstance(v, (int, float)):
         return repr(v)
-    s = str(v).replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{s}"'
+    return json.dumps(str(v), ensure_ascii=False).replace("\x7f", "\\u007f")  # zapis zgodny z TOML, także znaki sterujące
 
 
 def save_config(app: dict, accounts: list, path: Path = CONFIG_FILE):
@@ -131,6 +135,10 @@ def load_config_text_check(text: str):
         names = [a.name for a in cfg.accounts]
         if len(names) != len(set(names)):
             raise ValueError("Nazwy kont muszą być unikalne")
+        for a in cfg.accounts:
+            folders = [f.strip().casefold() for f in (a.inbox, a.spam_folder, a.report_folder, a.safe_folder) if f.strip()]
+            if len(folders) != len(set(folders)):
+                raise ValueError("Foldery: odbiorczy, spam, zgłoszenia i \"to bezpieczne\" muszą być różne")
 
 
 def config_as_dict(path: Path = CONFIG_FILE) -> dict:

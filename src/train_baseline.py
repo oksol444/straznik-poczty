@@ -208,6 +208,7 @@ def main() -> int:
                     help="ignoruj models/best_params.json i użyj parametrów domyślnych")
     ap.add_argument("--client", help="model dla klienta: jego oznaczenia (fb_<klient>) z wagą feedback.client_repeat, "
                                      "zapis do models/client_<klient>.joblib")
+    ap.add_argument("--model-out", type=Path, help="zapisz model w tym pliku zamiast w models/")
     args = ap.parse_args()
 
     params = load_params(args.default_params)
@@ -398,6 +399,7 @@ def main() -> int:
     if thresholds:
         bundle["thresholds"] = thresholds
     model_file = MODELS / (f"client_{args.client}.joblib" if args.client else "baseline_tfidf_lr.joblib")
+    model_file = (args.model_out or model_file).resolve()
     if args.client:
         bundle["client"] = args.client
     joblib.dump(bundle, model_file)
@@ -405,7 +407,7 @@ def main() -> int:
         print("UWAGA: zapisany model NIE ma progów - src/decision.py odmówi jego użycia.")
     (REPORTS / "baseline_report.md").write_text("".join(report), encoding="utf-8")
     (REPORTS / "baseline_results.json").write_text(json.dumps(results, indent=2, default=float), encoding="utf-8")
-    print(f"\nZapisano: {model_file.relative_to(PROJECT_ROOT)}, reports/baseline_report.md, reports/baseline_results.json")
+    print(f"\nZapisano: {model_file.name}, reports/baseline_report.md, reports/baseline_results.json")
     return 0
 
 

@@ -2,6 +2,7 @@
 # Muszą być w osobnym module, bo pickle zapisuje odwołanie "moduł.funkcja".
 
 import re
+import unicodedata
 
 import numpy as np
 
@@ -144,12 +145,25 @@ RISKY_TLDS = {"top", "xyz", "info", "shop", "click", "cc", "icu", "buzz", "onlin
 IP_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 
 
+# Litery cyrylicy i greki wyglądające jak łacińskie
+CONFUSABLES = str.maketrans("аеорсухіјѕАВЕКМНОРСТХІЈЅΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "aeopcyxijsABEKMHOPCTXIJSABEZHIKMNOPTYX")
+INVISIBLE_RE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def plain_letters(text: str) -> str:
+    # "N\u0435tflix" z cyrylicą i "A\u00adllegro" z niewidocznym znakiem -> zwykły zapis.
+    if (text or "").isascii():
+        return text or ""
+    return INVISIBLE_RE.sub("", unicodedata.normalize("NFKC", text)).translate(CONFUSABLES)
+
+
 def _official(domain: str, officials) -> bool:
     domain = (domain or "").lower().strip(".")
     return any(domain == o or domain.endswith("." + o) for o in officials)
 
 
 def _brands_in(text: str):
+    text = plain_letters(text)
     return [k for k, rx in _BRAND_RE.items() if text and rx.search(text)]
 
 

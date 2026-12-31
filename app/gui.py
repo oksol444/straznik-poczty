@@ -110,11 +110,25 @@ def _pid_alive(pid: int) -> bool:
     return code.value == 259  # STILL_ACTIVE
 
 
+def _pid_born(pid: int):
+    if os.name != "nt":
+        return None
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, pid)
+    if not h:
+        return None
+    t = [ctypes.c_ulonglong() for _ in range(4)]
+    done = k.GetProcessTimes(h, *map(ctypes.byref, t))
+    k.CloseHandle(h)
+    return t[0].value if done else None
+
+
 def filter_status():
     if not FILTER_PID.exists():
         return {"running": False}
     info = json.loads(FILTER_PID.read_text(encoding="utf-8"))
-    info["running"] = _pid_alive(info["pid"])
+    # numer procesu bywa użyty ponownie, dlatego sprawdzamy też czas jego startu
+    info["running"] = _pid_alive(info["pid"]) and info.get("born") == _pid_born(info["pid"])
     return info
 
 
@@ -126,7 +140,7 @@ def filter_start(dry_run: bool):
     p = subprocess.Popen(args, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                          creationflags=flags, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     PRIVATE.mkdir(parents=True, exist_ok=True)
-    FILTER_PID.write_text(json.dumps({"pid": p.pid, "dry_run": dry_run, "started": time.time()}), encoding="utf-8")
+    FILTER_PID.write_text(json.dumps({"pid": p.pid, "born": _pid_born(p.pid), "dry_run": dry_run, "started": time.time()}), encoding="utf-8")
 
 
 def filter_stop():
@@ -222,6 +236,9 @@ def err(e):
 
 @app.get("/")
 def index():
+    # strona zawiera token API, więc dostaje ją tylko przeglądarka otwarta z adresu wypisanego w konsoli
+    if not secrets.compare_digest(request.args.get("k", "").encode(), TOKEN.encode()):
+        abort(403, "Otwórz panel z adresu wypisanego w konsoli")
     html = (STATIC / "index.html").read_text(encoding="utf-8")
     return html.replace("__TOKEN__", TOKEN)
 
@@ -472,7 +489,7 @@ def api_filter_stop():
 
 
 def serve(open_browser: bool = True):
-    url = f"http://127.0.0.1:{PORT}/"
+    url = f"http://127.0.0.1:{PORT}/?k={TOKEN}"
     print(f"Panel: {url}  (Ctrl+C kończy panel; filtr uruchomiony z panelu działa dalej)")
     if open_browser:
         threading.Timer(1.0, lambda: webbrowser.open(url)).start()

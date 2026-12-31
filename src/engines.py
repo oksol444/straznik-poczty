@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 
 import paths
+import settings
 from decision import Decision, ThresholdError, decide, load_bundle, validate_thresholds
 from scoring import final_scores, reasons as rule_reasons
 
@@ -43,10 +44,14 @@ class LLMEngine:
         self.params = {"max_body_chars": 5000}
         self.provider = make_provider(cfg["provider"], cfg["model"], effort=cfg.get("effort", "low"))
         self.label = f"AI: {cfg['provider']} / {cfg['model']}"
+        self.problem = ""  # niepuste, gdy model nie ocenił żadnego z ostatnich maili; pokazuje to panel
 
     def model_scores(self, rows):
         # NaN = brak oceny; _classify zamienia go na próg ostrzeżenia
-        return score_rows(self.provider, rows, unknown=np.nan)
+        scores, why = score_rows(self.provider, rows, unknown=np.nan)
+        if len(scores):
+            self.problem = next((w[0] for w in why if w), "brak odpowiedzi") if np.isnan(scores).all() else ""
+        return scores, why
 
     def classify(self, rows, trusted=None):
         return _classify(self, rows, trusted)
@@ -142,20 +147,17 @@ def calibrate_llm(provider_name: str, model: str, rows, effort: str = "low", pro
     y = sub["is_phishing"].astype(int).values
     spam = cv_threshold(y, final, TARGET_PRECISION)
     warn = cv_threshold(y, final, TARGET_PRECISION_WARNING)
-    note = []
-    t_spam, t_warn = spam[0], warn[0]
-    if t_spam >= 1.0:  # nieosiągalna precyzja - najostrożniejszy próg
-        t_spam = 0.99
-        note.append("precyzja 99% nieosiągalna na próbce - próg spam ustawiony na 0,99")
-    if t_warn >= 1.0:
-        t_warn = 0.9
-        note.append("precyzja 95% nieosiągalna na próbce - próg ostrzeżenia ustawiony na 0,9")
-    t_warn = min(t_warn, t_spam)
+    t_spam, t_warn = spam[0], min(warn[0], spam[0])
+    found = 100 * float((final[y == 1] >= t_warn).mean())
+    need = settings.get("retrain_gate", "llm_min_detection")
+    if t_spam >= 1.0 or found < need:
+        raise RuntimeError(f"Ten model AI za słabo odróżnia phishing od zwykłych maili (wykrył {found:.0f}% przykładów, "
+                           f"wymagane {need:.0f}%). Wybierz inny model. Dotychczasowe ustawienia zostają.")
     thresholds = validate_thresholds({"spam": round(t_spam, 4), "warning": round(t_warn, 4)})
     acc = lambda t: float(((final >= t) == (y == 1)).mean())
     return {"thresholds": thresholds, "calibration": {
         "n": int(len(scores)), "failed": failed, "seconds": round(time.time() - t0, 1),
         "spam": {"precision": spam[1], "recall": spam[2], "ham_flagged": spam[3]},
         "warning": {"precision": warn[1], "recall": warn[2], "ham_flagged": warn[3]},
-        "accuracy_at_warning": acc(thresholds["warning"]), "notes": note,
+        "accuracy_at_warning": acc(thresholds["warning"]), "notes": [],
         "date": time.strftime("%Y-%m-%d %H:%M")}}

@@ -160,3 +160,20 @@ def test_bad_llm_answer_is_unknown_and_not_trusted(monkeypatch):
     d = engines._classify(Eng(), rows, AllTrusted())[0]
     assert d.action != OK and d.score >= 0.4
     assert not any("zaufany" in r for r in d.reasons)
+
+
+def test_unexpected_error_does_not_end_protection(monkeypatch):
+    r = Runner(Job())
+    monkeypatch.setattr(r, "_loop", lambda: (_ for _ in ()).throw(OSError("dysk")))
+    monkeypatch.setattr(r._stop, "wait", lambda s: r._stop.set())
+    r._guarded_loop()
+    assert "spróbuje ponownie" in r.config_error
+
+
+def test_ai_that_scores_nothing_is_reported():
+    import engines
+    e = engines.LLMEngine.__new__(engines.LLMEngine)
+    e.provider, e.problem = BadProvider(), ""
+    e.model_scores(pd.DataFrame([{"body": "x"}]))
+    assert e.problem
+    assert "Model AI nie ocenia" in friendly_error("praca", rmod.EngineProblem(e.problem))

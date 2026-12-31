@@ -14,6 +14,8 @@ DEFAULTS = {
         "medium_weight": 0.25,
         "high_ext": ["exe", "scr", "com", "pif", "bat", "cmd", "js", "jse", "vbs", "vbe", "wsf", "wsh", "hta",
                      "msi", "msix", "jar", "ps1", "lnk", "cpl", "reg", "dll", "appx", "application",
+                     "url", "rdp", "xll", "chm", "msc", "iqy", "cab", "appinstaller", "library-ms", "search-ms",
+                     "settingcontent-ms", "wsc", "sct", "msp",
                      "iso", "img", "vhd", "vhdx", "uu", "uue", "xxe", "ace", "arj", "lz", "lzh", "z",
                      "html", "htm", "shtml", "xhtml", "mht", "mhtml", "svg"],
         "medium_ext": ["rar", "7z", "docm", "xlsm", "pptm", "dotm", "xltm", "xlsb", "xls", "doc", "one"],
@@ -39,7 +41,8 @@ DEFAULTS = {
                            "github.com"],
     },
     "feedback": {"repeat": 3, "client_repeat": 5},
-    "retrain_gate": {"ham_spam_max_increase": 0.5, "phish_spam_max_decrease": 2.0, "cert_ok_max_increase": 3.4},
+    "retrain_gate": {"ham_spam_max_increase": 0.5, "phish_spam_max_decrease": 2.0, "cert_ok_max_increase": 3.4,
+                     "ham_warning_max_increase": 1.0, "llm_min_detection": 50.0},
 }
 
 DESCRIPTIONS = {
@@ -64,6 +67,8 @@ DESCRIPTIONS = {
     "feedback.client_repeat": "Waga oznaczeń klienta przy douczaniu jego modelu.",
     "retrain_gate.ham_spam_max_increase": "Douczony model odrzucany, gdy bezpieczne→spam wzrośnie o więcej (pp).",
     "retrain_gate.phish_spam_max_decrease": "Douczony model odrzucany, gdy phishing→spam spadnie o więcej (pp).",
+    "retrain_gate.ham_warning_max_increase": "Douczony model odrzucany, gdy bezpiecznych maili z ostrzeżeniem lub w spamie przybędzie więcej (pp).",
+    "retrain_gate.llm_min_detection": "Model AI odrzucany przy dopasowaniu, gdy wykryje mniej niż tyle procent przykładów phishingu.",
     "retrain_gate.cert_ok_max_increase": "Douczony model odrzucany, gdy CERT bez reakcji wzrośnie o więcej (pp).",
 }
 

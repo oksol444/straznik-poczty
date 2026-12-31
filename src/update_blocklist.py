@@ -65,6 +65,8 @@ def update(user_agent: str = "StraznikPoczty", timeout: int = 60) -> str:
                           if line.strip() and not line.startswith("#")})
         if len(domains) < MIN_DOMAINS:  # nie nadpisuj listy pustą odpowiedzią
             raise RuntimeError(f"Podejrzanie mało domen ({len(domains)}) - zostawiam poprzednią listę")
+        if len(domains) < count() / 2:
+            raise RuntimeError(f"Lista skurczyła się z {count()} do {len(domains)} domen - zostawiam poprzednią")
         paths.write_atomic(OUT, "\n".join(domains) + "\n")
         paths.write_atomic(META, json.dumps({"etag": etag, "last_modified": lastmod, "checked": time.time()}))
         return f"Zapisano {len(domains)} domen z Listy ostrzeżeń CERT"

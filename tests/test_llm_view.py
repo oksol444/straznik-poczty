@@ -50,3 +50,20 @@ def test_parse_limits_reasons():
 def test_parse_rejects_answer_without_json():
     with pytest.raises(LLMError):
         _parse("Nie mogę ocenić tego maila.")
+
+
+@pytest.mark.parametrize("text,secret", [
+    ("Konto PL61109010140000071219812874", "61109010140000071219812874"), ("Tel. (22) 123-45-67", "123-45-67"),
+    ("Twój kod SMS: 482913", "482913"), ("https://sklep.pl/reset/a8F3kd92Lq0Zx?u=7", "a8F3kd92Lq0Zx")])
+def test_redact_hides_codes_and_account_numbers(text, secret):
+    assert secret not in _redact(text)
+
+
+def test_link_host_stays_for_assessment():
+    assert _redact("https://zly.top/login?u=1") == "https://zly.top/login?..."
+
+
+@pytest.mark.parametrize("answer", ['{"verdict": "legitimate"}', '{"phishing_probability": null}'])
+def test_missing_score_is_not_fifty_percent(answer):
+    with pytest.raises(LLMError):
+        _parse(answer)

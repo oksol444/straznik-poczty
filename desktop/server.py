@@ -15,9 +15,9 @@ from flask import Flask, abort, jsonify, redirect, request
 import extras
 import paths
 import settings
-from app.config import ACCOUNT_KEYS, APP_KEYS, KEYRING_SERVICE, PROVIDERS as MAIL_PROVIDERS, config_as_dict, save_config
+from app.config import ACCOUNT_KEYS, APP_KEYS, KEYRING_SERVICE, MIN_INTERVAL, PROVIDERS as MAIL_PROVIDERS, config_as_dict, save_config
 from app.state import State
-from engines import ENGINE_FILE, load_engine, save_engine
+from engines import ENGINE_FILE, MLEngine, load_engine, save_engine
 from llm_providers import PROVIDERS as AI_PROVIDERS, get_key, make_provider, set_key
 
 from desktop import APP_NAME, USER_AGENT, VERSION, models_store
@@ -397,6 +397,7 @@ def api_ml_select():
     name = body().get("file")
     if name not in models_store.installed_models():
         raise ValueError("Nie ma takiego pliku modelu")
+    MLEngine(models_store.STORE / name)  # uszkodzony model daje błąd, zanim zastąpi działający
     save_engine({"type": "ml", "model_file": name})
     load_engine()
     return ok()
@@ -463,7 +464,9 @@ def _write_anonymize(accounts):
     # Dane z adresów kont do anonimizacji.
     cfgf = paths.PRIVATE / "anonymize.json"
     addrs = sorted({a["user"].lower() for a in accounts if a.get("user")})
-    names = sorted({p for a in addrs for p in re.split(r"[._+-]", a.split("@")[0]) if len(p) > 2 and p.isalpha()})
+    names = {p for a in addrs for p in re.split(r"[._+-]", a.split("@")[0]) if len(p) > 2 and p.isalpha()}
+    names |= {p for a in accounts for p in re.split(r"[\s-]+", (a.get("owner") or "").lower()) if len(p) > 2}
+    names = sorted(names)
     paths.write_atomic(cfgf, json.dumps({"addresses": addrs, "names": names, "org_domains": [], "org_names": []},
                                         ensure_ascii=False, indent=2))
 
@@ -519,9 +522,10 @@ def _rename_account_data(old: str, new: str):
     if pw and not _keyring("get", new):
         _keyring("set", new, pw)
     _keyring("delete", old)
-    t_old, t_new = paths.PRIVATE / f"trusted_{old}.json", paths.PRIVATE / f"trusted_{new}.json"
-    if t_old.exists() and not t_new.exists():
-        t_old.replace(t_new)
+    for pattern in ("trusted_{}.json", "history_{}.csv"):
+        t_old, t_new = paths.PRIVATE / pattern.format(old), paths.PRIVATE / pattern.format(new)
+        if t_old.exists() and not t_new.exists():
+            t_old.replace(t_new)
     f_old, f_new = paths.FEEDBACK / old, paths.FEEDBACK / new
     if f_old.is_dir() and not f_new.exists():
         f_old.rename(f_new)
@@ -535,10 +539,10 @@ def _rename_account_data(old: str, new: str):
 def delete_account_data(name: str) -> list:
     # Prywatne pliki konta: lista zaufanych, oznaczenia, historia decyzji, modele klienta.
     removed = []
-    t = paths.PRIVATE / f"trusted_{name}.json"
-    if t.exists():
-        t.unlink()
-        removed.append(t.name)
+    for t in (paths.PRIVATE / f"trusted_{name}.json", paths.PRIVATE / f"history_{name}.csv"):
+        if t.exists():
+            t.unlink()
+            removed.append(t.name)
     fb = paths.FEEDBACK / name
     if fb.resolve().parent != paths.FEEDBACK.resolve():  # nazwa nie może wyjść poza folder oznaczeń
         raise ValueError("Niepoprawna nazwa konta")
@@ -660,6 +664,8 @@ def api_app():
     for k in APP_KEYS:
         if k in body():
             cfg["app"][k] = float(body()[k]) if k == "retrain_min_hours" else int(body()[k])
+    if cfg["app"]["check_interval_seconds"] < MIN_INTERVAL:
+        raise ValueError(f"Pocztę można sprawdzać najczęściej co {MIN_INTERVAL} sekund")
     save_config(cfg["app"], cfg["accounts"])
     return ok()
 

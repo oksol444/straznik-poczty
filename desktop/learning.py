@@ -10,10 +10,11 @@ import pandas as pd
 import paths
 import settings
 from attachment_rules import attachment_risk
+from clean_dataset import OUTPUT_FIELDS
 from decision import SPAM, WARNING, OK, decide, validate_thresholds
 from engines import LLMEngine, MLEngine, calibrate_llm, load_engine, save_engine
 from prepare import prepare_emails
-from scoring import blocklisted, final_scores
+from scoring import blocklisted, final_scores, link_hosts, sender_host
 from train_baseline import build_model, prepare_frame
 from tune import choose_thresholds, cross_val_scores
 
@@ -27,7 +28,7 @@ def feedback_rows(account: str, params: dict) -> pd.DataFrame:
         files = sorted(d.glob("*.eml")) if d.exists() else []
         if files:
             r = prepare_emails([f.read_bytes() for f in files], params, source=f"fb_{account}",
-                               ids=[f.stem for f in files])
+                               ids=[f.stem for f in files], skip_unreadable=True)
             r["label"], r["is_phishing"], r["y"] = label, int(label == "phishing"), int(label == "phishing")
             rows.append(r)
     return pd.concat(rows) if rows else pd.DataFrame()
@@ -39,6 +40,11 @@ HISTORY_MAX = 500
 # kontrola jakości: minimalna różnica w liczbie maili i poziom istotności
 GATE_MIN_COUNT = 3
 GATE_ALPHA = 0.15
+
+
+def history_file(account: str):
+    # Zanonimizowane maile z dopasowania do skrzynki, tylko na tym komputerze.
+    return paths.PRIVATE / f"history_{account}.csv"
 
 
 def _public(params):
@@ -56,10 +62,11 @@ def _method(bundle) -> dict:
     return kw
 
 
-def _cv_thresholds(params, train, weights, method):
-    # progi z wyników poza próbą, z tymi samymi wagami co model końcowy
+def _cv_thresholds(params, train, weights, method, n_public):
+    # Progi z wyników poza próbą, tylko na danych publicznych (pierwsze n_public wierszy). Oznaczenia klienta to
+    # głównie trudne przypadki: liczone tutaj podnosiłyby progi i kontrola jakości odrzucałaby każde uczenie.
     oof = np.array(final_scores(cross_val_scores(params, train, train.iloc[:0], weights), train))
-    ch = choose_thresholds(train.y.values, oof, weights=weights, **method)
+    ch = choose_thresholds(train.y.values[:n_public], oof[:n_public], **method)
     return validate_thresholds(ch["thresholds"]), ch["info"]
 
 
@@ -75,7 +82,7 @@ def _actions(model, thresholds, rows):
 def _metrics(model, thresholds, holdout, test):
     act_h, act_t = _actions(model, thresholds, holdout), _actions(model, thresholds, test)
     y = holdout.y.values
-    flags = {"ham_spam": act_h[y == 0] == SPAM, "phish_spam": act_h[y == 1] == SPAM, "cert_ok": act_t == OK}
+    flags = {"ham_spam": act_h[y == 0] == SPAM, "ham_warning": act_h[y == 0] != OK, "phish_spam": act_h[y == 1] == SPAM, "cert_ok": act_t == OK}
     pct = {k: 100 * float(v.mean()) if len(v) else 0.0 for k, v in flags.items()}
     return pct, flags
 
@@ -92,6 +99,7 @@ def _worse(before, after, max_pp, n_min=GATE_MIN_COUNT, alpha=GATE_ALPHA) -> boo
 def quality_gate(old_flags, new_flags, g=None) -> list:
     g = g or settings.load()["retrain_gate"]
     checks = [("ham_spam", False, g["ham_spam_max_increase"], "bezpieczne→spam"),
+              ("ham_warning", False, g["ham_warning_max_increase"], "bezpieczne→ostrzeżenie lub spam"),
               ("phish_spam", True, g["phish_spam_max_decrease"], "phishing→spam"),
               ("cert_ok", False, g["cert_ok_max_increase"], "CERT bez reakcji")]
     problems = []
@@ -117,12 +125,12 @@ def _train_client(account, eng, extra, extra_w, log, kind):
 
     log("Model 'przed'...")
     w_old = np.ones(len(pub80))
-    t_old, _ = _cv_thresholds(params, pub80, w_old, method)
+    t_old, _ = _cv_thresholds(params, pub80, w_old, method, len(pub80))
     old, old_f = _metrics(_fit(params, pub80, w_old), t_old, holdout, test)
     log("Model 'po'...")
     with_x = pd.concat([pub80, extra])
     w_new = np.concatenate([np.ones(len(pub80)), extra_w])
-    t_new, info = _cv_thresholds(params, with_x, w_new, method)
+    t_new, info = _cv_thresholds(params, with_x, w_new, method, len(pub80))
     new, new_f = _metrics(_fit(params, with_x, w_new), t_new, holdout, test)
     problems = quality_gate(old_f, new_f)
     result = {"kind": kind, "before": old, "after": new, "accepted": not problems, "problems": problems,
@@ -160,7 +168,15 @@ def retrain_ml(account: str, log=print) -> dict:
         raise RuntimeError("Brak oznaczeń tego konta - nie ma na czym douczać")
     log(f"Oznaczenia klienta: {int((fb.y == 0).sum())} bezpiecznych, {int((fb.y == 1).sum())} phishing")
     w = np.full(len(fb), float(settings.get("feedback", "client_repeat")))
-    res = _train_client(account, eng, fb, w, log, "feedback")
+    f = history_file(account)
+    if f.exists():  # bez tego douczenie kasowałoby wcześniejsze dopasowanie do skrzynki
+        hist = prepare_frame(pd.read_csv(f, keep_default_na=False, dtype=str), eng.params["max_body_chars"])
+        hist = hist[~hist["body"].isin(set(fb["body"]))]  # oznaczenie użytkownika jest ważniejsze
+        fb_and_hist = pd.concat([fb, hist])
+        w = np.concatenate([w, np.full(len(hist), HISTORY_WEIGHT)])
+    else:
+        fb_and_hist = fb
+    res = _train_client(account, eng, fb_and_hist, w, log, "feedback")
     res["feedback"] = int(len(fb))
     return res
 
@@ -169,7 +185,7 @@ def history_ham(model, thresholds, rows) -> pd.DataFrame:
     # Maile z historii, które można uznać za bezpieczne: poniżej progu ostrzeżenia, bez listy CERT i groźnych załączników.
     s = np.array(final_scores(model.predict_proba(rows)[:, 1], rows))
     keep = s < thresholds["warning"]  # maile z ostrzeżeniem nie są uczone jako bezpieczne
-    keep &= np.array([not blocklisted((u or "").split() + [f]) for u, f in zip(rows["url_domains"], rows["from_domain"])])
+    keep &= np.array([not blocklisted(link_hosts(r) + [sender_host(r)]) for _, r in rows.iterrows()])
     keep &= np.array([attachment_risk(a)[0] == "none" for a in rows["attachment_names"]])
     out = rows[keep].copy()
     out["label"], out["is_phishing"], out["y"] = "ham", 0, 0
@@ -182,12 +198,14 @@ def adapt_to_history(account: str, emails: list, log=print) -> dict:
     emails = list(emails)[-HISTORY_MAX:]
     if not emails:
         raise RuntimeError("Brak maili w historii skrzynki")
-    rows = prepare_emails(emails, eng.params, source=f"hist_{account}")
+    rows = prepare_emails(emails, eng.params, source=f"hist_{account}", skip_unreadable=True)
     ham = history_ham(eng.bundle["model"], eng.thresholds, rows)
     log(f"Historia: {len(rows)} maili, jako bezpieczne {len(ham)} (pominięto {len(rows) - len(ham)} podejrzanych)")
     if len(ham) < 20:
         raise RuntimeError("Za mało bezpiecznych maili w historii, by dopasować model")
     res = _train_client(account, eng, ham, np.full(len(ham), HISTORY_WEIGHT), log, "history")
+    history_file(account).parent.mkdir(parents=True, exist_ok=True)
+    paths.write_atomic(history_file(account), ham[[c for c in OUTPUT_FIELDS if c in ham]].to_csv(index=False))
     res["history"] = {"emails": len(rows), "used": int(len(ham)), "weight": HISTORY_WEIGHT}
     return res
 

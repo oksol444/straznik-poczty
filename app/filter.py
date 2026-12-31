@@ -1,22 +1,23 @@
 # Filtr jednej skrzynki: ocena nowych maili, oznaczenia użytkownika, douczanie.
 
-import email
 import hashlib
 import imaplib
 import logging
 import os
 import sys
 import time
-from email import policy
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
+import pandas as pd  # noqa: E402
+
 from decision import OK, SPAM, WARNING, classify, load_bundle  # noqa: E402
+from email_features import headers_from_bytes  # noqa: E402
 from feedback import add_bytes  # noqa: E402
 from prepare import prepare_emails  # noqa: E402
-from scoring import final_scores  # noqa: E402
+from scoring import final_scores, link_hosts  # noqa: E402
 from trusted_senders import TrustedSenders  # noqa: E402
 
 from app.mailbox import MailboxError  # noqa: E402
@@ -30,7 +31,13 @@ RESCUE_DAYS = 30  # starsze maile ze spamu bez skrótu treści nie są uznawane 
 MAX_ATTEMPTS = 3  # tyle prób oceny jednego maila, potem ostrzeżenie zamiast spamu
 # błędy połączenia przerywają cykl (bez liczenia prób)
 NETWORK_ERRORS = (imaplib.IMAP4.abort, OSError, MailboxError)
+CONTROL_MAIL = b"From: a@example.com\r\nSubject: test\r\n\r\ntest\r\n"
 log = logging.getLogger("phishing")
+
+
+class UnreadableMail(Exception):
+    # Maila nie da się odczytać. Ponowna próba dałaby to samo, więc od razu dostaje ostrzeżenie.
+    pass
 
 
 def trust_observe_factor() -> float:
@@ -44,20 +51,30 @@ def short_id(mid: str) -> str:
     return hashlib.sha1(mid.encode("utf-8", "replace")).hexdigest()[:10]
 
 
+def log_reasons(reasons) -> str:
+    # Do logu bez nazw plików, domen i uzasadnień AI - pochodzą od nadawcy maila.
+    return "; ".join(dict.fromkeys(r.split(":")[0] for r in reasons))
+
+
 def message_id(data: bytes) -> str:
-    try:
-        mid = email.message_from_bytes(data, policy=policy.default).get("Message-ID", "")
-        mid = str(mid).strip()
-    except Exception:
-        mid = ""
-    return mid or "sha1:" + hashlib.sha1(data).hexdigest()
+    # "sha1:..." to nasz identyfikator maila bez Message-ID; z nagłówka go nie przyjmujemy,
+    # bo nadawca mógłby nim oznaczyć nowy mail jako już sprawdzony.
+    mid = header(data, "Message-ID").strip()
+    return mid if mid and not mid.lower().startswith("sha1:") else "sha1:" + hashlib.sha1(data).hexdigest()
 
 
 def header(data: bytes, name: str) -> str:
     try:
-        return str(email.message_from_bytes(data, policy=policy.default).get(name, "") or "")
+        return str(headers_from_bytes(data).get(name, "") or "")
     except Exception:
         return ""
+
+
+def check_folders(*names):
+    # Ten sam folder w dwóch rolach byłby groźny: np. "zgłoś phishing" = odbiorcza wysyła do spamu całą pocztę.
+    if len({n.strip().casefold() for n in names}) < len(names):
+        raise MailboxError("Foldery: odbiorczy, spam, \"zgłoś\" i \"to bezpieczne\" muszą być różne. "
+                           "Popraw je w ustawieniach konta.")
 
 
 class _BundleEngine:
@@ -81,6 +98,7 @@ class AccountFilter:
         self._trusted_mtime = None
         self.reload_trusted()
         self.spam = account.spam_folder or mailbox.find_spam_folder()
+        check_folders(account.inbox, self.spam, account.report_folder, account.safe_folder)
 
     def _file_mtime(self):
         return self.trusted_file.stat().st_mtime if self.trusted_file.exists() else None
@@ -241,20 +259,39 @@ class AccountFilter:
         return "classify"
 
     def _classify(self, eng, items) -> dict:
-        # {uid: (decyzja, wiersz) albo wyjątek}; błąd całej paczki - ocena po jednym mailu
+        # {uid: (decyzja, wiersz) albo wyjątek}
         if not items:
             return {}
+        read = lambda some: prepare_emails([d for _, d in some], eng.params, source=self.acc.name,
+                                           ids=[u for u, _ in some])
+        uids, bad = [u for u, _ in items], {}
         try:
-            rows = prepare_emails([d for _, d in items], eng.params, source=self.acc.name, ids=[u for u, _ in items])
+            rows = read(items)
+        except Exception:
+            read([("test", CONTROL_MAIL)])  # błąd także tutaj = problem programu, nie maila
+            frames = {}
+            for u, data in items:
+                try:
+                    frames[u] = read([(u, data)])
+                except Exception as e:
+                    bad[u] = UnreadableMail(type(e).__name__)
+            if not frames:
+                return bad
+            uids, rows = list(frames), pd.concat(frames.values(), ignore_index=True)
+        return {**bad, **self._score(eng, uids, rows)}
+
+    def _score(self, eng, uids, rows) -> dict:
+        # Błąd całej paczki: ocena po jednym mailu.
+        try:
             decs = eng.classify(rows, trusted=self.trusted)
-            return {u: (d, row) for (u, _), d, (_, row) in zip(items, decs, rows.iterrows())}
+            return {u: (d, row) for u, d, (_, row) in zip(uids, decs, rows.iterrows())}
         except Exception as e:
-            if len(items) == 1:
-                return {items[0][0]: e}
+            if len(uids) == 1:
+                return {uids[0]: e}
             first = e
         out = {}
-        for u, data in items:
-            out.update(self._classify(eng, [(u, data)]))
+        for i, u in enumerate(uids):
+            out.update(self._score(eng, [u], rows.iloc[[i]]))
         if all(isinstance(v, Exception) for v in out.values()):
             raise first  # błąd silnika, nie maili
         return out
@@ -266,9 +303,9 @@ class AccountFilter:
         self.state.record(self.acc.name, mid, d.action, d.score, d.model_score, d.reasons, action,
                           header(data, "Subject"), header(data, "From"))
         if d.action == OK and d.score < eng.thresholds["warning"] * trust_observe_factor():
-            self.trusted.observe(row["from_address"], row["from_domain"], str(row.get("url_domains") or "").split())
+            self.trusted.observe(row["from_address"], row["from_domain"], link_hosts(row))
         log.info(f"[{self.acc.name}] {d.action:7s} {d.score:.2f} id={short_id(mid)}"
-                 + (f"  powody: {'; '.join(d.reasons)}" if d.reasons else ""))
+                 + (f"  powody: {log_reasons(d.reasons)}" if d.reasons else ""))
 
     def _rescued(self, data, mid, eng):
         if self.dry:
@@ -295,6 +332,8 @@ class AccountFilter:
         # True = pomiń mail (po MAX_ATTEMPTS próbach), False = spróbuj w następnym cyklu.
         key = self._fail_key(folder, validity, uid)
         n = int(self.state.get(self.acc.name, key, 0)) + 1
+        if isinstance(err, UnreadableMail):
+            n = MAX_ATTEMPTS
         log.warning(f"[{self.acc.name}] błąd przy mailu UID {uid} (próba {n}/{MAX_ATTEMPTS}): {err}")
         if n < MAX_ATTEMPTS:
             self.state.set(self.acc.name, key, n)
@@ -314,7 +353,7 @@ class AccountFilter:
         t = eng.thresholds["warning"]
         self.state.record(self.acc.name, mid, WARNING, t, t, ["nie udało się ocenić maila - pominięty z ostrzeżeniem"],
                           action, header(data, "Subject"), header(data, "From"))
-        log.warning(f"[{self.acc.name}] UID {uid} pominięty po {MAX_ATTEMPTS} próbach (ostrzeżenie, bez spamu)")
+        log.warning(f"[{self.acc.name}] UID {uid} pominięty (ostrzeżenie, bez spamu)")
         return True
 
     def _apply(self, folder, uid, d) -> str:

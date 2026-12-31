@@ -7,9 +7,11 @@ from collections import Counter
 from pathlib import Path
 
 import settings  # noqa: E402
+from clean_dataset import OTHER_FREEMAIL
 
 AUTH_PASS = {"pass"}
-UNTRUSTABLE_DOMAINS = {"", "<freemail>", "<org_domain>"}  # znaczniki anonimizacji / darmowe skrzynki
+# znaczniki anonimizacji i darmowe skrzynki: domena należy do wielu obcych osób
+UNTRUSTABLE_DOMAINS = {"", "<freemail>", "<org_domain>"} | OTHER_FREEMAIL
 MAX_LINKS = 40  # domen linków zapamiętanych na nadawcę
 DAY = 86400
 # Usługi-przekaźniki (Google Drive, DocuSign...) wysyłają treść od dowolnych osób, więc nigdy nie są zaufane.
@@ -49,8 +51,10 @@ def same_or_parent(domain: str, other: str) -> bool:
 
 def _auth_ok(row) -> bool:
     # SPF nie wystarcza: potrzebny DMARC albo podpis DKIM domeny z pola From.
+    # Wynik DMARC musi dotyczyć tej samej domeny, którą odczytaliśmy jako nadawcę.
     g = lambda k: str(row.get(k, "") or "").lower()
-    if g("auth_dmarc") in AUTH_PASS:
+    if g("auth_dmarc") in AUTH_PASS and (not g("auth_dmarc_domain")
+                                         or same_or_parent(g("auth_dmarc_domain"), g("from_domain"))):
         return True
     if g("auth_dkim") not in AUTH_PASS:
         return False
@@ -63,10 +67,6 @@ def _ts(value):
         return v if v > 0 else None
     except (TypeError, ValueError):
         return None
-
-
-def _hosts(url_domains) -> list:
-    return [h.lower().strip(".") for h in str(url_domains or "").split() if h and not h.startswith("<")]
 
 
 class TrustedSenders:
@@ -89,11 +89,12 @@ class TrustedSenders:
         t = cls(Counter(), Counter())
         if phishing_rows is not None and len(phishing_rows):
             t.blocked = {a.lower() for a in phishing_rows["from_address"] if a}
+        from scoring import link_hosts
         has_ts = "received_ts" in rows.columns
         has_links = "url_domains" in rows.columns
         for _, r in rows.iterrows():
             t.observe(r.get("from_address", ""), r.get("from_domain", ""),
-                      _hosts(r.get("url_domains", "")) if has_links else None,
+                      link_hosts(r) if has_links else None,
                       _ts(r.get("received_ts")) if has_ts else None, track_time=has_ts)
         return t
 
@@ -140,12 +141,13 @@ class TrustedSenders:
         # Domeny linków, których ten nadawca (lub jego domena) wcześniej nie wysyłał.
         if not _setting("check_link_domains", True):
             return []
+        from scoring import link_hosts
         a = str(row.get("from_address", "")).lower()
         d = str(row.get("from_domain", "")).lower()
         known = self.links.get(a, self.links.get(d))
         if known is None:  # brak danych (starszy plik) - nie oceniamy
             return []
-        return [h for h in _hosts(row.get("url_domains", ""))
+        return [h for h in link_hosts(row)
                 if not same_or_parent(h, d) and not any(same_or_parent(h, k) for k in known)]
 
     def is_trusted(self, row) -> bool:

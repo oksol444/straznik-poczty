@@ -47,6 +47,7 @@ def _q(name: str) -> str:
 # IMAP
 
 TIMEOUT = 60  # s, także czas oczekiwania przy zatrzymaniu filtra
+MAX_MAIL_BYTES = 30 * 2**20  # z większych maili pobieramy początek (Gmail i tak przyjmuje do 25 MB załączników)
 
 
 class MailboxError(RuntimeError):
@@ -218,12 +219,19 @@ class ImapMailbox:
         if self._selected != folder:
             self._select(folder)
         part = "BODY.PEEK[HEADER]" if headers_only else "BODY.PEEK[]"
+        if not headers_only and self._size(uid) > MAX_MAIL_BYTES:
+            part += f"<0.{MAX_MAIL_BYTES}>"
         typ, data = self.conn.uid("FETCH", str(uid), f"({part})")
         _check(typ, data, f"Nie udało się pobrać UID {uid}")
         for item in data or []:
             if isinstance(item, tuple) and len(item) == 2:
                 return item[1]
         return b""
+
+    def _size(self, uid: int) -> int:
+        typ, data = self.conn.uid("FETCH", str(uid), "(RFC822.SIZE)")
+        m = re.search(r"RFC822\.SIZE (\d+)", _text(data), re.IGNORECASE) if typ == "OK" else None
+        return int(m.group(1)) if m else 0
 
     def move(self, folder: str, uid: int, target: str):
         # Nigdy EXPUNGE całego folderu - usunęłoby też maile użytkownika z flagą \Deleted.

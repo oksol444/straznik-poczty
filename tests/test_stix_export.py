@@ -70,7 +70,25 @@ def test_home_page_is_only_observed():
     r = extract({"urls": "https://zwykla-firma.pl https://inna-firma.pl/?id=1"}, blocklist=BL)
     u = _get(r, "url")
     assert u["https://zwykla-firma.pl/"].confidence < stix_export.MIN_CONFIDENCE
-    assert u["https://inna-firma.pl/"].confidence >= stix_export.MIN_CONFIDENCE  # parametry prowadziły do konkretnej treści
+    # po odcięciu parametrów wzorzec pasuje do całej witryny
+    assert u["https://inna-firma.pl/"].confidence < stix_export.MIN_CONFIDENCE
+
+
+@pytest.mark.parametrize("url", ["https://www.google.fr/x", "https://www.amazon.ca/x", "https://www.sec.gov/x",
+                                 "https://www.iras.gov.sg/x", "https://www.logistics.dhl/x", "https://play.google.com/x"])
+def test_real_sites_are_not_impersonation(url):
+    assert extract({"urls": url}, blocklist=BL).iocs == []
+
+
+def test_trimmed_link_does_not_block_whole_service():
+    doc = "https://docs.google.com/drawings/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
+    assert set(_get(extract({"urls": doc + "/preview?u=1"}, blocklist=BL), "url")) == {doc + "/preview"}
+    assert extract({"urls": "https://drive.google.com/uc?id=XYZ"}, blocklist=BL).iocs == []
+
+
+def test_recipient_company_is_skipped():
+    r = extract({"from": "kadry@firma-ofiary.pl", "to": VICTIM, "urls": "https://firma-ofiary.pl/x"}, blocklist=BL)
+    assert r.iocs == []
 
 
 def test_shared_service_gives_url_not_domain():

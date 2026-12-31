@@ -58,16 +58,34 @@ class LLMError(RuntimeError):
 
 # widok maila
 
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_PHONE = re.compile(r"(?<!\w)(?:\+?\d{2}[\s-]?)?(?:\d{3}[\s-]?\d{3}[\s-]?\d{3})(?!\w)")
+_EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
+_LINK = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]{4}){2,7}(?:[\s-]?[A-Z0-9]{1,3})?\b")
+_PHONE = re.compile(r"(?<![\w<])\+?\(?\d(?:[\s().-]{0,2}\d){6,14}(?![\w>])")  # także (22) 123-45-67
+_CODE = re.compile(r"(?<![\w<])\d{4,8}(?![\w>])")  # kody SMS, PIN-y, numery zamówień
+_TOKEN = re.compile(r"\b(?=\w*\d)(?=\w*[A-Za-z])\w{8,}\b")
 _LONGNUM = re.compile(r"(?<![\w<])\d(?:[\s-]?\d){8,}(?![\w>])")  # PESEL, numery kont, karty
 
 
 def _redact(text: str, keep_emails=()) -> str:
     keep = {e.lower() for e in keep_emails if e}
-    text = _EMAIL.sub(lambda m: m.group(0) if m.group(0).lower() in keep else "<EMAIL>", text or "")
-    text = _LONGNUM.sub("<NUMER>", text)
-    return _PHONE.sub("<TEL>", text)
+    text = _LINK.sub(lambda m: _link(m.group(0)), text or "")
+    text = _EMAIL.sub(lambda m: m.group(0) if m.group(0).lower() in keep else "<EMAIL>", text)
+    text = _LONGNUM.sub("<NUMER>", _IBAN.sub("<NUMER>", text))
+    return _CODE.sub("<NUMER>", _PHONE.sub("<TEL>", text))
+
+
+def _link(url: str) -> str:
+    # Bez parametrów i jednorazowych kodów w ścieżce (np. link do zmiany hasła); host zostaje do oceny.
+    head = re.split(r"[?#]", url, maxsplit=1)[0]
+    parts = head.split("/")
+    return "/".join(parts[:3] + [_TOKEN.sub("<KOD>", p) for p in parts[3:]]) + ("?..." if head != url else "")
+
+
+def _own_names(text: str) -> str:
+    # Nazwy załączników nie są anonimizowane przy przygotowaniu maila.
+    from prepare import _anonymizer
+    return _anonymizer()(text, "app")
 
 
 def llm_view(row) -> str:
@@ -76,11 +94,11 @@ def llm_view(row) -> str:
     sender = g("from_address")
     keep = [sender, g("reply_to_address")]
     auth = ", ".join(f"{k}={g('auth_' + k)}" for k in ("spf", "dkim", "dmarc") if g("auth_" + k)) or "brak danych"
-    urls = " ".join(u.split("?")[0][:120] for u in g("urls").split()[:15])  # parametry mogą zawierać dane
+    urls = " ".join(_link(u)[:120] for u in g("urls").split()[:15])
     body = _redact(g("body")[:MAX_BODY], keep)
     inner = (f"Nadawca (nazwa): {_redact(g('from_name'), keep)}\nNadawca (adres): {sender}\n"
              f"Odpowiedź do: {g('reply_to_address') or '-'}\nWeryfikacja nadawcy: {auth}\n"
-             f"Temat: {_redact(g('subject'), keep)}\nZałączniki: {g('attachment_names') or '-'}\n"
+             f"Temat: {_redact(g('subject'), keep)}\nZałączniki: {_redact(_own_names(g('attachment_names'))) or '-'}\n"
              f"Linki: {_redact(urls, keep) or '-'}\n\nTreść:\n{body}")
     return f"<email>\n{_neutralize(inner)}\n</email>"
 
@@ -107,7 +125,10 @@ def _parse(text: str) -> dict:
     if not m:
         raise LLMError("Model nie zwrócił JSON")
     data = json.loads(m.group(0))
-    p = max(0, min(100, int(round(float(data.get("phishing_probability", 50))))))
+    try:
+        p = max(0, min(100, int(round(float(data["phishing_probability"])))))
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise LLMError("Model nie podał oceny") from None
     return {"score": p / 100, "verdict": str(data.get("verdict", "")),
             "reasons": [str(r)[:160] for r in (data.get("reasons") or [])][:3]}
 

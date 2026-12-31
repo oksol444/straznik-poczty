@@ -7,12 +7,13 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clean_dataset  # noqa: E402
-from clean_dataset import OUTPUT_FIELDS, clean_row, load_private_config, make_anonymizer  # noqa: E402
+from clean_dataset import OUTPUT_FIELDS, clean_row, load_private_config, make_anonymizer, split_address  # noqa: E402
 from email_features import detect_language, message_from_bytes, parse_message  # noqa: E402
 from train_baseline import MAX_BODY_CHARS, prepare_frame  # noqa: E402
 
-# kolumny tylko dla zaufanych nadawców, nie dla modelu
-EXTRA_FIELDS = ["auth_dkim_domain", "received_ts"]
+# Domeny bez anonimizacji, tylko do reguł: po anonimizacji "jan.zly.top" to "<NAME>.zly.top",
+# więc Lista CERT i sprawdzanie podróbek by go nie widziały. Model ich nie dostaje.
+EXTRA_FIELDS = ["link_hosts", "from_host"]
 
 _ANON = {"key": None, "fn": None}
 
@@ -40,16 +41,23 @@ def raw_row(data: bytes, msg_id: str, source: str = "app", label: str = "") -> d
             "language": detect_language(parsed["subject"] + "\n" + parsed["body"]), **parsed}
 
 
-def prepare_emails(emails, params: dict | None = None, source: str = "app", ids=None) -> pd.DataFrame:
+def prepare_emails(emails, params: dict | None = None, source: str = "app", ids=None,
+                   skip_unreadable: bool = False) -> pd.DataFrame:
     # Krótkie maile nie są pomijane - każdy mail dostaje decyzję.
+    # skip_unreadable: do nauki na wielu mailach naraz, żeby jeden uszkodzony nie przerwał całości.
     rows = []
     anon = _anonymizer()
     for i, data in enumerate(emails):
-        r = raw_row(data, str(ids[i]) if ids is not None else str(i), source)
+        try:
+            r = raw_row(data, str(ids[i]) if ids is not None else str(i), source)
+        except Exception:
+            if not skip_unreadable:
+                raise
+            continue
         cleaned = clean_row(r, anon, source, min_body_chars=0)
         row = {k: cleaned.get(k, "") for k in OUTPUT_FIELDS}
-        row["auth_dkim_domain"] = anon(r.get("dkim_domain", ""), source)
-        row["received_ts"] = r.get("received_ts", "")
+        row["link_hosts"] = r["link_hosts"]
+        row["from_host"] = split_address(r["from"]).rpartition("@")[2]
         rows.append(row)
     max_chars = (params or {}).get("max_body_chars", MAX_BODY_CHARS)
     return prepare_frame(pd.DataFrame(rows, columns=OUTPUT_FIELDS + EXTRA_FIELDS).astype(str), max_chars)

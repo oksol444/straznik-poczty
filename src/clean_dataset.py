@@ -41,18 +41,24 @@ OUTPUT_FIELDS = [
     "subject", "body", "num_urls", "urls", "url_domains", "attachment_names",
     # kolumny pomocnicze, nie cechy modelu:
     "from_name",  # features.py
-    "auth_spf", "auth_dkim", "auth_dmarc",  # zaufani nadawcy
+    # zaufani nadawcy
+    "auth_spf", "auth_dkim", "auth_dmarc", "auth_dkim_domain", "auth_dmarc_domain", "received_ts",
 ]
+# Model czyta najwyżej 5000 znaków treści; dalsze tylko spowalniałyby wyrażenia regularne.
+MAX_BODY_CHARS = 20_000
+MAX_FIELD_CHARS = 2_000
 
 csv.field_size_limit(min(sys.maxsize, 2**31 - 1))
 
-EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-ADDR_IN_HEADER_RE = re.compile(r"<\s*([^<>\s]+@[^<>\s]+)\s*>|([\w.+-]+@[\w-]+(?:\.[\w-]+)+)")
+# powtórzenia z górną granicą: bez niej długi tekst bez spacji był sprawdzany w czasie kwadratowym
+EMAIL_RE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
+QUOTED_RE = re.compile(r'"(?:[^"\\]|\\.)*"')
+ANGLE_ADDR_RE = re.compile(r"<\s*([^<>\s]{1,320}@[^<>\s@]{1,255})\s*>")
 
 # Domeny organizacji odbiorcy w korpusach (po HTML bywają sklejone ze słowem).
 ORG_DOMAINS = ["ano.edu.pl", "monkey.org"]
 ORG_DOMAIN_RE = re.compile(
-    r"(?:[A-Za-z0-9-]+\.)*(?:" + "|".join(map(re.escape, ORG_DOMAINS)) + r")", re.IGNORECASE)
+    r"(?:[A-Za-z0-9-]{1,63}\.){0,10}(?:" + "|".join(map(re.escape, ORG_DOMAINS)) + r")", re.IGNORECASE)
 # nazwa organizacji odbiorcy: "Ano" (PhishPLENS), "monkey" (Nazario)
 ORG_NAME_RE = {
     "phishplens": re.compile(r"\b(?:Ano|ANO)\b"),
@@ -98,6 +104,24 @@ FREEMAIL_DOMAINS = {
     "hotmail.com", "live.com", "msn.com", "yahoo.com", "yahoo.co.uk", "yahoo.fr", "icloud.com",
     "aol.com", "protonmail.com", "proton.me", "gmx.com", "gmx.net", "mail.ru", "yandex.ru",
 }
+# Dalsze darmowe skrzynki, tylko do zaufania i eksportu. Dopisanie ich wyżej zmienia dane wejściowe modelu,
+# więc wymagałoby nowego treningu i progów.
+OTHER_FREEMAIL = {
+    "pm.me", "me.com", "mac.com", "go2.pl", "poczta.onet.pl", "poczta.onet.eu", "vip.onet.pl", "interia.com",
+    "poczta.wp.pl", "autograf.pl", "buziaczek.pl", "amorki.pl", "spoko.pl", "ymail.com", "rocketmail.com",
+    "yahoo.pl", "yahoo.de", "yahoo.it", "yahoo.es", "hotmail.co.uk", "hotmail.fr", "hotmail.de", "live.co.uk",
+    "outlook.de", "outlook.fr", "gmx.de", "gmx.at", "web.de", "tuta.com", "tutanota.com", "tuta.io", "mail.com",
+    "zoho.com", "seznam.cz", "bk.ru", "inbox.ru", "list.ru", "yandex.com",
+}
+# Skrzynki firmowe: to nie dane osoby. Zamaskowanie "biuro" ukrywałoby to słowo w każdym mailu.
+GENERIC_LOCALS = {
+    "biuro", "kontakt", "info", "sklep", "office", "contact", "admin", "administracja", "administrator", "poczta",
+    "mail", "email", "sekretariat", "recepcja", "firma", "ksiegowosc", "faktury", "faktura", "finanse", "platnosci",
+    "zamowienia", "zamowienie", "sprzedaz", "handlowy", "marketing", "reklama", "kadry", "praca", "rekrutacja",
+    "pomoc", "serwis", "wsparcie", "obsluga", "klient", "zarzad", "support", "help", "helpdesk", "sales", "billing",
+    "accounts", "accounting", "service", "team", "hello", "webmaster", "postmaster", "noreply", "reply", "news",
+    "newsletter", "konto", "logistyka", "transport", "magazyn", "zakupy", "szkola", "test",
+}
 
 
 def collect_pseudonyms(rows) -> set:
@@ -132,8 +156,8 @@ def make_anonymizer(pseudonyms: set, private: dict):
     name_re = re.compile(r"\b(" + "|".join(sorted(map(re.escape, pseudonyms), key=len, reverse=True)) + r")\b",
                          re.IGNORECASE) if pseudonyms else None
     own_addresses = {a.lower() for a in private["addresses"]}
-    own_locals = {a.split("@")[0] for a in own_addresses}
-    own_names_re = _words_re(private["names"] + sorted(own_locals))
+    own_locals = {a.split("@")[0] for a in own_addresses} - GENERIC_LOCALS
+    own_names_re = _words_re([n for n in private["names"] if n.lower() not in GENERIC_LOCALS] + sorted(own_locals))
     own_org_domain_re = _words_re(private["org_domains"])
     own_org_re = _words_re(private["org_names"])
 
@@ -194,13 +218,21 @@ def normalize_dates(text: str) -> str:
 
 
 def split_address(header: str) -> str:
-    m = ADDR_IN_HEADER_RE.search(header or "")
-    return (m.group(1) or m.group(2)).strip().lower() if m else ""
+    # Prawdziwy adres nadawcy. Nazwa wyświetlana ("biuro@bank.pl" <x@zly.top>) jest dowolnym tekstem nadawcy,
+    # więc adres w cudzysłowie albo przed nawiasem < > się nie liczy.
+    text = QUOTED_RE.sub(" ", (header or "")[:MAX_FIELD_CHARS * 5])
+    for part in text.split(","):  # kilku nadawców: pierwszy
+        found = ANGLE_ADDR_RE.findall(part)
+        if found:
+            return found[-1].lower()
+        if "<" not in part and (m := EMAIL_RE.search(part)):
+            return m.group(0).lower()
+    return ""
 
 
 def display_name(header: str) -> str:
     # 'PKO Bank Polski <powiadomienia@kalmat.ba>' -> 'PKO Bank Polski'; sam adres -> ''.
-    header = header or ""
+    header = (header or "")[:MAX_FIELD_CHARS * 5]
     if "<" not in header:
         return ""
     return " ".join(header[: header.index("<")].strip().strip('"').split())
@@ -219,7 +251,7 @@ def dedup_key(r):
 
 def clean_row(r: dict, anonymize, source: str, min_body_chars: int = MIN_BODY_CHARS):
     # Czyści jeden mail - tak samo przy treningu i w aplikacji.
-    body = normalize_dates(anonymize(strip_footers(r["body"]), source)).strip()
+    body = normalize_dates(anonymize(strip_footers(r["body"][:MAX_BODY_CHARS]), source)).strip()
     if len(body) < min_body_chars:
         return None
     from_raw, reply_raw = split_address(r["from"]), split_address(r["reply_to"])
@@ -235,14 +267,17 @@ def clean_row(r: dict, anonymize, source: str, min_body_chars: int = MIN_BODY_CH
         "from_domain": from_addr.split("@")[-1] if "@" in from_addr else "",
         "reply_to_address": reply_addr,
         "reply_to_differs": int(bool(reply_raw) and reply_raw != from_raw),
-        "subject": normalize_dates(anonymize(strip_subject_tags(r["subject"]), source)),
+        "subject": normalize_dates(anonymize(strip_subject_tags(r["subject"][:MAX_FIELD_CHARS]), source)),
         "body": body,
         "num_urls": r["num_urls"],
         "urls": anonymize(r["urls"], source),
         "url_domains": anonymize(r["url_domains"], source),
         "attachment_names": r["attachment_names"],
-        "from_name": anonymize(display_name(r["from"]), source),
+        "from_name": anonymize(display_name(r["from"])[:MAX_FIELD_CHARS], source),
         "auth_spf": r.get("spf", ""), "auth_dkim": r.get("dkim", ""), "auth_dmarc": r.get("dmarc", ""),
+        "auth_dkim_domain": anonymize(r.get("dkim_domain") or "", source),
+        "auth_dmarc_domain": anonymize(r.get("dmarc_domain") or "", source),
+        "received_ts": r.get("received_ts") or "",
     }
 
 

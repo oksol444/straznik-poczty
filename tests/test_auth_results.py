@@ -39,7 +39,8 @@ Authentication-Results: mx.google.com; dkim=fail header.d=inna.pl;
 From: Sklep <news@sklep.pl>
 """)
     a = auth_results(m)
-    assert a == {"spf": "pass", "dmarc": "pass", "dkim": "pass", "dkim_domain": "news.sklep.pl"}
+    assert a == {"spf": "pass", "dmarc": "pass", "dkim": "pass", "dkim_domain": "news.sklep.pl",
+                 "dmarc_domain": "sklep.pl"}
 
 
 def test_received_timestamp_from_topmost_header():

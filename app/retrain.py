@@ -47,31 +47,34 @@ def gate(old: dict, new: dict):
 
 def retrain(client: str, log=print) -> bool:
     model_file = MODELS / f"client_{client}.joblib"
-    backups = {model_file: model_file.with_suffix(".joblib.bak"),
-               MODELS / "best_params.json": MODELS / "best_params.json.bak",
+    backups = {MODELS / "best_params.json": MODELS / "best_params.json.bak",
                RESULTS: RESULTS.with_suffix(".json.bak")}
     for src, dst in backups.items():
         if src.exists():
             shutil.copy2(src, dst)
-    old = _key_metrics(json.loads(RESULTS.read_text(encoding="utf-8"))) if RESULTS.exists() else None
+    if not RESULTS.exists():
+        log("Douczanie pominięte: brak wyników obecnego modelu do porównania. Uruchom src/train_baseline.py.")
+        return False
+    old = _key_metrics(json.loads(RESULTS.read_text(encoding="utf-8")))
+    new_file = MODELS / f"client_{client}.nowy.joblib"  # działający filtr dostaje model dopiero po kontroli
     t0 = time.time()
     try:
         _run(["src/feedback.py", "build"], log)
         _run(["-I", "src/clean_dataset.py"], log)
         _run(["src/tune.py", "--threshold-only"], log)
-        _run(["src/train_baseline.py", "--client", client], log)
+        _run(["src/train_baseline.py", "--client", client, "--model-out", str(new_file)], log)
         new = _key_metrics(json.loads(RESULTS.read_text(encoding="utf-8")))
-        ok, problems = gate(old, new) if old else (True, [])
+        ok, problems = gate(old, new)
     except Exception as e:
         ok, problems, new = False, [str(e)], None
     if ok:
+        os.replace(new_file, model_file)
         log(f"Douczanie zakończone w {(time.time() - t0) / 60:.1f} min - nowy model przyjęty: {new}")
     else:
         for src, dst in backups.items():
             if dst.exists():
                 shutil.copy2(dst, src)
-            elif src == model_file and src.exists():
-                src.unlink()  # wracamy do modelu ogólnego
+        new_file.unlink(missing_ok=True)
         log("Douczanie ODRZUCONE - przywrócono poprzedni model. Powody: " + "; ".join(problems))
     for dst in backups.values():
         dst.unlink(missing_ok=True)

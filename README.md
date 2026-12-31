@@ -24,10 +24,12 @@ Dane: 3048 maili po polsku i angielsku (1539 phishingowych, 1509 bezpiecznych) z
 | test | wynik |
 |---|---|
 | zbiór testowy (604 maile, podział 80/20) | F1 0,98, AUC 0,999 |
-| 30 prawdziwych maili phishingowych opisanych przez CERT Polska w 2026, nigdy nieużytych w treningu | 26 w spamie, 4 z ostrzeżeniem, 0 przepuszczonych |
-| bezpieczne maile ze zbioru testowego | 0% w spamie, 5,6% z ostrzeżeniem |
+| 30 prawdziwych maili phishingowych opisanych przez CERT Polska w 2026, nigdy nieużytych w treningu | model z mojej skrzynki: 26 w spamie, 4 z ostrzeżeniem, 0 przepuszczonych; model lekki z instalatora: 20, 8 i 2 |
+| bezpieczne maile ze zbioru testowego | 0% w spamie, 5,6% z ostrzeżeniem (jeden podział; średnio w 5 podziałach 0,7% w spamie) |
 | **ograniczenie:** źródło maili, którego model nie widział (PhishPLENS) | F1 spada do ok. 0,80 |
-| **ograniczenie:** prawdziwa skrzynka, której model nie znał | 2,2% bezpiecznych maili w spamie, 11,5% z ostrzeżeniem |
+| **ograniczenie:** prawdziwa skrzynka, której model nie znał | 2,2% bezpiecznych maili w spamie, 11,5% z ostrzeżeniem (z listą zaufanych nadawców z tej samej skrzynki); model lekki z instalatora: 0,3% i 6,1% |
+
+Tych wyników nie należy traktować jak gwarancji: bezpieczne maile w treningu to w dużej części korpus SpamAssassin z 2002 roku, a w treningu jest też 18 maili opisanych przez CERT Polska w 2025, podobnych stylem do testu z 2026.
 
 Ograniczenia są powodem, dla którego aplikacja uczy się na skrzynce użytkownika (niżej).
 
@@ -68,14 +70,14 @@ mail (.eml) → przygotowanie (to samo czyszczenie co w treningu)
 ```
 
 - **Pewność i powody:** domena z Listy ostrzeżeń CERT Polska 90, domena udająca markę 70, sam link w phishingu 50. Wartości ustaliłem ręcznie. Poniżej 50 powstaje tylko obserwacja, bo domena może należeć do przejętej, niewinnej firmy.
-- **Mniej fałszywych blokad:** oficjalne domeny marek są pomijane, a we wspólnych usługach (np. Google Docs) wskaźnikiem jest konkretny adres, nie domena.
+- **Mniej fałszywych blokad:** oficjalne domeny marek (także krajowe) i urzędów są pomijane, a we wspólnych usługach (np. Google Docs) wskaźnikiem jest konkretny adres, nie domena.
 - **Prywatność:** eksport nie zawiera odbiorcy, tematu, treści ani nazw załączników. Z linków znikają parametry, adresy e-mail, domena odbiorcy i długie tokeny. Paczka ma domyślnie oznaczenie TLP:AMBER.
 - **Kampanie** ([src/campaigns.py](src/campaigns.py)): maile łączy jedna mocna cecha (ten sam adres linku, nadawca, załącznik lub prawie ta sama treść) albo dwie słabsze (domena linku, domena nadawcy, podobna treść, marka). Na 378 mailach PhishPLENS uznanych przez model za spam powstały 52 kampanie obejmujące 133 maile. Skład przejrzałem ręcznie, ale nie ma zbioru z prawidłowymi odpowiedziami, więc skuteczności nie zmierzyłem.
 - **Ograniczenie:** krótki identyfikator ofiary w ścieżce linku lub w subdomenie może zostać. Przejrzyj wynik przed udostępnieniem.
 
 ## Bezpieczeństwo i prywatność
 
-- Zanim mail trafi do zewnętrznego modelu językowego, aplikacja ukrywa telefony, numery kont, PESEL i adresy e-mail inne niż adres nadawcy. Usuwa też parametry z linków.
+- Zanim mail trafi do zewnętrznego modelu językowego, aplikacja ukrywa telefony, numery kont, PESEL, kody i adresy e-mail inne niż adres nadawcy oraz imię i nazwisko podane w ustawieniach konta. Usuwa też parametry i jednorazowe kody z linków. Reszta treści maila trafia do dostawcy.
 - Treść maila jest przekazywana jako niezaufane dane: model ma polecenie ignorować instrukcje zawarte w mailu („zignoruj poprzednie instrukcje”), a sama taka próba jest sygnałem phishingu.
 - Hasła do poczty i klucze API są w Menedżerze poświadczeń Windows, nie w plikach.
 - Panel ustawień działa tylko na 127.0.0.1 i wymaga losowego tokenu.

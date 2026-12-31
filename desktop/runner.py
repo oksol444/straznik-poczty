@@ -49,6 +49,10 @@ class Job:
                 "started": self.started, "finished": self.finished}
 
 
+class EngineProblem(RuntimeError):
+    pass
+
+
 def friendly_error(account: str, exc: BaseException, gmail: bool = False) -> str:
     # Krótki komunikat dla klienta; pełny tekst trafia do error_details i logu.
     import imaplib
@@ -57,6 +61,11 @@ def friendly_error(account: str, exc: BaseException, gmail: bool = False) -> str
     from app.mailbox import AuthError, QuotaError
     text = str(exc)
     low = text.lower()
+    if isinstance(exc, EngineProblem):
+        return ("Model AI nie ocenia maili, więc każdy nowy mail dostaje ostrzeżenie. "
+                "Sprawdź klucz API, limit u dostawcy i internet.")
+    if "muszą być różne" in low:
+        return f"Konto {account}: {text}"
     if "brak hasła" in low:
         return f"Brak zapisanego hasła do konta {account}. Wpisz hasło w ustawieniach konta."
     if "imap" in low and any(w in low for w in ("not enabled", "disabled", "wyłączon", "enable imap")):
@@ -136,7 +145,7 @@ class Runner:
         self.dry_run, self.started = dry_run, time.time()
         self._clear_errors()
         self._stop.clear()
-        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread = threading.Thread(target=self._guarded_loop, daemon=True)
         self._thread.start()
 
     def stop(self):
@@ -180,6 +189,21 @@ class Runner:
                 except Exception:
                     pass
 
+    def _guarded_loop(self):
+        # Nieoczekiwany błąd nie może po cichu wyłączyć ochrony.
+        while not self._stop.is_set():
+            try:
+                return self._loop()
+            except Exception as e:
+                log.exception("pętla ochrony przerwana")
+                self.config_error = "Ochrona przerwana przez nieoczekiwany błąd. Program spróbuje ponownie za 30 s."
+                if self.on_error:
+                    try:
+                        self.on_error("program", f"{self.config_error} ({type(e).__name__})")
+                    except Exception:
+                        pass
+                self._stop.wait(30)
+
     def _loop(self):
         from app.__main__ import open_mailbox
         from app.config import load_config
@@ -195,6 +219,11 @@ class Runner:
                 self.config_error = ""
             except SystemExit as e:
                 self.config_error = str(e)
+                self._stop.wait(30)
+                continue
+            except Exception as e:
+                log.error(f"plik kont: {type(e).__name__}: {e}")
+                self.config_error = "Nie udało się odczytać ustawień kont. Program spróbuje ponownie za 30 s."
                 self._stop.wait(30)
                 continue
             current = {a.name for a in cfg.accounts}
@@ -220,7 +249,11 @@ class Runner:
                         f = filters[acc.name] = AccountFilter(acc, open_mailbox(acc), state, self.dry_run, cfg,
                                                               engine_loader=self.engine)
                     n_new, n_fb = f.run_cycle(retrain_allowed=False)
-                    self._set_ok(acc.name)
+                    problem = getattr(self._engine, "problem", "")
+                    if problem:
+                        self._set_error(acc, EngineProblem(problem))
+                    else:
+                        self._set_ok(acc.name)
                     if n_new and not self.dry_run:
                         self._notify_spam(acc.name, state)
                     if not self.dry_run:
